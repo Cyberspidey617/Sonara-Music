@@ -1,4 +1,4 @@
-import { Clapperboard, Download, Keyboard, Languages, ListFilter, MicVocal, Sparkles, WifiOff, type LucideIcon } from 'lucide-react';
+import { Clapperboard, Download, House, Keyboard, Languages, ListFilter, MicVocal, Sparkles, Sun, Waves, WifiOff, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Dialogs';
 import { api } from '@/lib/api';
@@ -9,6 +9,38 @@ type Note = { icon: LucideIcon; title: string; body: string; open?: () => void; 
 
 /** What each version brought, newest first. Shown once, after Sonara updates to it. */
 const NOTES: { version: string; notes: Note[] }[] = [
+  {
+    version: '2.3.11',
+    notes: [
+      {
+        icon: Sparkles,
+        title: 'New glass',
+        body: 'The player, sidebar and toolbar are clear glass that bends what’s behind its edges and catches the light, and covers tilt toward your pointer. Prefer it softer? Choose Frosted or Tinted in Settings › Appearance.',
+        open: () => go({ name: 'settings', tab: 'appearance' }),
+        action: 'Open Appearance',
+      },
+      {
+        icon: Waves,
+        title: 'Springy motion',
+        body: 'Pages, menus and buttons move on real springs, a card’s cover travels into the page it opens, and pages stretch and bounce back at the top and bottom.',
+      },
+      {
+        icon: Sun,
+        title: 'Light theme',
+        body: 'A bright look for the whole app, in Settings › Appearance › Theme. The full-screen player stays dark over the artwork.',
+      },
+      {
+        icon: House,
+        title: 'Continue listening',
+        body: 'Home opens with the song you’re on, or the last one you played, and what’s up next. In playlists, a bar with search, sort and Play stays at the top as you scroll.',
+      },
+      {
+        icon: MicVocal,
+        title: 'More Karaoke control',
+        body: 'Next to Karaoke, a new button opens presets and sliders for the singer, bass, cymbals and instruments, for songs where the music went quiet with the voice.',
+      },
+    ],
+  },
   {
     version: '2.3.10',
     notes: [
