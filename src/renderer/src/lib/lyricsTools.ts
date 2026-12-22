@@ -16,7 +16,25 @@ import { indicScript, isLatin, romanizeIndic, SCRIPT_LANG } from './romanize';
 import { wordSound } from '../../../shared/wordSound';
 
 const API = 'https://translate.googleapis.com/translate_a/single?client=gtx';
-const cache = new Map<string, string>();
+/** Machine translations by language and line, kept between sessions (the newest few thousand lines). */
+const SAVED = 'sonara.machineTranslations';
+const MAX_SAVED = 4000;
+const cache = new Map<string, string>(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem(SAVED) ?? '[]') as [string, string][];
+    } catch {
+      return [];
+    }
+  })(),
+);
+function saveCache() {
+  try {
+    localStorage.setItem(SAVED, JSON.stringify([...cache].filter(([, t]) => t).slice(-MAX_SAVED)));
+  } catch {
+    // Storage full or unavailable: kept for this session only.
+  }
+}
 
 export const TRANSLATE_LANGUAGES: { code: string; name: string }[] = [
   { code: 'en', name: 'English' },
@@ -95,6 +113,7 @@ export async function translateLines(lines: string[], target: string): Promise<s
     const result = await translateBatch(b, target, source);
     b.forEach((l, i) => cache.set(key(l), result[i] ?? ''));
   }
+  if (batches.length) saveCache();
   return lines.map((l) => {
     const t = cache.get(key(l.trim())) ?? '';
     return t && t.toLowerCase() !== l.trim().toLowerCase() ? t : '';

@@ -11,6 +11,7 @@
  *    romanization, as before.
  */
 import Sanscript from '@indic-transliteration/sanscript';
+import { ENDINGS, ENGLISH_IN_MALAYALAM, ENGLISH_IN_TAMIL } from './englishLoans';
 
 type Script = 'devanagari' | 'bengali' | 'gurmukhi' | 'gujarati' | 'oriya' | 'telugu' | 'kannada' | 'malayalam' | 'tamil';
 
@@ -172,10 +173,61 @@ const CHILLU: Record<string, string> = { 'ൺ': 'ണ്', 'ൻ': 'ന്', 'ർ'
 
 /** Romanizes one line written in an Indian script; other text is returned unchanged. */
 export function romanizeIndic(line: string, script: Script): string {
+  const roman = readLetters(line, script);
+  return script === 'malayalam' || script === 'tamil' ? withEnglishWords(line, roman, script) : roman;
+}
+
+/** Doubled letters as one ("haartt" → "hart"), so spellings that vary a little still meet. */
+const single = (s: string) => s.replace(/(.)\1+/g, '$1');
+
+/** Each English word's reading (doubled letters made single), per script: built when first needed. */
+const englishReadings: Partial<Record<'malayalam' | 'tamil', Map<string, string>>> = {};
+function readings(script: 'malayalam' | 'tamil'): Map<string, string> {
+  let map = englishReadings[script];
+  if (!map) {
+    map = new Map();
+    for (const [english, spelling] of script === 'malayalam' ? ENGLISH_IN_MALAYALAM : ENGLISH_IN_TAMIL) map.set(single(readLetters(spelling, script)), english);
+    englishReadings[script] = map;
+  }
+  return map;
+}
+
+/** A word's English spelling with its ending ("haarttil" → "heartil"), or null when it isn't one. */
+export function englishWord(roman: string, script: 'malayalam' | 'tamil'): string | null {
+  const map = readings(script);
+  const word = roman.toLowerCase();
+  for (let i = word.length; i > 0; i--) {
+    const english = map.get(single(word.slice(0, i)));
+    if (!english) continue;
+    const ending = word.slice(i);
+    // A short stem with an ending is too likely a native word that starts the same way.
+    if (ENDINGS[script].includes(single(ending)) && (!ending || single(word.slice(0, i)).length >= 3)) return english + ending;
+  }
+  return null;
+}
+
+/** The reading of a line, with the English words in it spelled as English. */
+function withEnglishWords(line: string, roman: string, script: 'malayalam' | 'tamil'): string {
+  const own = line.trim().split(/\s+/);
+  const read = roman.trim().split(/\s+/);
+  // Word for word only when the two line up.
+  if (own.length !== read.length) return roman;
+  const out = read.map((w) => {
+    const [, lead = '', core = '', tail = ''] = w.match(/^([^\p{L}]*)(.*?)([^\p{L}]*)$/u) ?? [];
+    const english = core ? englishWord(core, script) : null;
+    return english ? lead + english + tail : w;
+  });
+  return roman.match(/^\s*/)![0] + out.join(' ') + roman.match(/\s*$/)![0];
+}
+
+/** A line read letter by letter into Latin letters. */
+function readLetters(line: string, script: Script): string {
   if (script === 'tamil') return tamil(line);
   let src = line;
   if (script === 'malayalam') src = src.replace(/[ൺൻർൽൾൿൔൕൖ]/g, (c) => CHILLU[c] ?? c);
-  const iso = Sanscript.t(src, script, 'iso');
+  let iso = Sanscript.t(src, script, 'iso');
+  // Malayalam's doubled ṟ is sung "tt" (kaattu, chuttum), and ṟ after n "t" (ente, onte).
+  if (script === 'malayalam') iso = iso.replace(/ṟṟ/g, 'ṭṭ').replace(/([nṉ])ṟ/g, '$1ṭ');
   const schwa = script === 'devanagari' || script === 'gurmukhi' || script === 'gujarati';
   const words = iso.split(/(\s+|[,.!?;:'"()[\]-]+)/);
   const fixed = words

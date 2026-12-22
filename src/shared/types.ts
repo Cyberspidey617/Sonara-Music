@@ -391,6 +391,8 @@ export interface Settings {
   lyricsTranslation: boolean;
   /** Google Translate language code, e.g. 'en'. */
   lyricsTranslateTo: string;
+  /** Songs (by videoId) whose English lyrics you chose to have machine-translated, not a person's translation. */
+  lyricsMachineOnly?: string[];
   /** Lyric timing you adjusted, per song (by videoId). */
   lyricsTiming: Record<string, LyricsTiming>;
   /** Playback speed, 0.5–2 (1 is normal); the pitch stays the same. */
@@ -793,7 +795,8 @@ export interface ObsidianApi {
   scrobbleStatus(): Promise<ScrobbleStatus>;
   aboutSong(title: string, artist: string): Promise<SongAbout | null>;
   /** A person's English translation of the song's lyrics, when there's one. */
-  humanTranslation(title: string, artists: string[], album?: string): Promise<HumanTranslation | null>;
+  /** A person's English translation of a song; language: its lyrics' language code, from their script, when known. */
+  humanTranslation(title: string, artists: string[], album?: string, language?: string): Promise<HumanTranslation | null>;
   connectListenBrainz(token: string): Promise<ScrobbleStatus>;
   beginLastFm(key: string, secret: string): Promise<ScrobbleStatus>;
   finishLastFm(): Promise<ScrobbleStatus>;

@@ -12,7 +12,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import jiti/register --test test/videoMatch.test.ts test/lyricsTranslation.test.ts",
+    "test": "node --import jiti/register --test test/videoMatch.test.ts test/lyricsTranslation.test.ts test/romanize.test.ts",
     "dist:win-arm64": "electron-vite build && electron-builder --win --arm64",
     "dist:win-x64": "electron-vite build && electron-builder --win --x64",
     "dist:win": "electron-vite build && electron-builder --win --arm64 --x64",

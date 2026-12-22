@@ -56,16 +56,32 @@ function filmWords(title: string, album?: string): string[] {
   return [from, album].filter((x): x is string => !!x).flatMap((x) => words(x.replace(/\s*[([].*$/, '')));
 }
 
+/** Languages a song is sung in that a translation's title names. */
+const LANGUAGES = new Set(['tamil', 'telugu', 'malayalam', 'kannada', 'hindi', 'marathi', 'punjabi', 'bengali', 'gujarati', 'odia', 'urdu']);
+/** The lyrics' language, from their script (a language code), as the names a title may use. */
+const CODE_NAMES: Record<string, string[]> = { ta: ['tamil'], te: ['telugu'], ml: ['malayalam'], kn: ['kannada'], hi: ['hindi', 'marathi'], pa: ['punjabi'], bn: ['bengali'], gu: ['gujarati'], or: ['odia'], ur: ['urdu'] };
+
+/** The languages a song is known to be in: its lyrics' script, or its title or album naming one. */
+export function languagesOf(title: string, album?: string, language?: string): Set<string> {
+  const fromScript = language ? (CODE_NAMES[language] ?? []) : [];
+  if (fromScript.length) return new Set(fromScript);
+  return new Set([...words(title), ...words(album ?? '')].filter((w) => LANGUAGES.has(w)));
+}
+
 /**
  * Whether a post's title is the song's translation: "<Song> Lyrics English Translation – <Film> |
  * <Singers>", the song's name first, and one of its artists or its film named. The name is
  * compared by its sound, however it's spelled or split into words (Ada Bomale, Ada Bommale;
  * Kunjintachanoru, Kunjinte Achanoru).
  */
-export function postIsSong(postTitle: string, title: string, artists: string[], album?: string): boolean {
+export function postIsSong(postTitle: string, title: string, artists: string[], album?: string, language?: string): boolean {
   const heading = words(htmlText(postTitle));
   const name = words(songName(title));
   if (!name.length || !heading.includes('translation')) return false;
+  // Another language's version ("Are Bommale (Telugu)" for the Malayalam song) isn't this song.
+  const said = heading.filter((w) => LANGUAGES.has(w));
+  const own = languagesOf(title, album, language);
+  if (said.length && own.size && !said.some((w) => own.has(w))) return false;
   const sound = wordSound(name.join(''));
   let after = -1;
   for (let k = 1; k <= heading.length && after < 0; k++) if (wordSound(heading.slice(0, k).join('')) === sound) after = k;

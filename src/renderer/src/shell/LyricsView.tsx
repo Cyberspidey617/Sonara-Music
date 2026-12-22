@@ -5,9 +5,9 @@ import { LyricsResync, retime, useLyricsTiming, type TimedLine } from './LyricsR
 import { SyncedByYou, SyncYourself, useUserLyrics } from './LyricsSyncYourself';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { create } from 'zustand';
-import { alignTranslation, pronunciationKind, romanizeLines, translateLines, TRANSLATE_LANGUAGES } from '@/lib/lyricsTools';
+import { alignTranslation, pronunciationKind, romanizeLines, sourceLanguage, translateLines, TRANSLATE_LANGUAGES } from '@/lib/lyricsTools';
 import { api } from '@/lib/api';
-import { openMenuAt } from '@/state/menu';
+import { openMenuAt, type MenuEntry } from '@/state/menu';
 import type { Track } from '@shared/types';
 import { LYRIC_FONTS } from '@/lib/appearance';
 import { useLyricsFallback } from '@/lib/queries';
@@ -85,6 +85,8 @@ function LyricsTools({ kind, onResync, resynced }: { kind: 'indic' | 'online' | 
   const noTranslation = useLyricsBusy((s) => s.noTranslation);
   const translatedBy = useLyricsBusy((s) => s.translatedBy);
   const set = useLibrary.getState().updateSettings;
+  const offer = useLyricsBusy((s) => s.offer);
+  const machineOnly = useLibrary((s) => !!offer && (s.settings.lyricsMachineOnly?.includes(offer.videoId) ?? false));
   const name = TRANSLATE_LANGUAGES.find((l) => l.code === to)?.name ?? to;
   const btn = 'group/tool relative flex h-8 items-center gap-1.5 rounded-pill px-3 type-callout-emphasized transition-colors';
   // On: filled with the accent. A second click turns it off again.
@@ -144,6 +146,8 @@ function LyricsTools({ kind, onResync, resynced }: { kind: 'indic' | 'online' | 
               { header: 'Translate lyrics to' },
               { label: 'Off', hint: tr ? undefined : '✓', onSelect: () => set({ lyricsTranslation: false }) },
               { separator: true },
+              // A person's English translation of this song: use it or not, and its page.
+              ...(tr && to === 'en' && offer ? offerEntries(offer, machineOnly) : []),
               ...TRANSLATE_LANGUAGES.map((l) => ({
                 label: l.name,
                 hint: tr && l.code === to ? '✓' : undefined,
@@ -175,6 +179,24 @@ function LyricsTools({ kind, onResync, resynced }: { kind: 'indic' | 'online' | 
       )}
     </div>
   );
+}
+
+/** The Translate menu's part for a person's English translation: theirs or the machine's, per song, and its page. */
+function offerEntries(offer: { videoId: string; source: string; url: string }, machineOnly: boolean): MenuEntry[] {
+  const choose = (machine: boolean) => () => {
+    const list = useLibrary.getState().settings.lyricsMachineOnly ?? [];
+    const others = list.filter((id) => id !== offer.videoId);
+    useLibrary.getState().updateSettings({ lyricsMachineOnly: machine ? [...others, offer.videoId] : others });
+    // Say where the lines come from now, once they're in.
+    useLyricsBusy.setState({ announce: Date.now() });
+  };
+  return [
+    { header: 'This song in English' },
+    { label: `By people, from ${offer.source}`, hint: machineOnly ? undefined : '✓', onSelect: choose(false) },
+    { label: 'Machine only', hint: machineOnly ? '✓' : undefined, onSelect: choose(true) },
+    { label: 'Open the translation’s page', onSelect: () => void window.open(offer.url) },
+    { separator: true },
+  ];
 }
 
 /** A note under a lyric tool, shown while it's hovered. */
@@ -226,6 +248,8 @@ const useLyricsBusy = create<{
   translatedBy: string | null;
   sources: { people: number; machine: number } | null;
   announce: number;
+  /** A person's English translation of the playing song, used or not (you can pick machine only). */
+  offer: { videoId: string; source: string; url: string } | null;
 }>(() => ({
   busy: false,
   noPronunciation: false,
@@ -233,16 +257,19 @@ const useLyricsBusy = create<{
   translatedBy: null,
   sources: null,
   announce: 0,
+  offer: null,
 }));
 
 /**
  * Translations for the lines: into English, a person's translation of the song where there's one
  * (it gets the meaning a machine misses), with machine translation for any lines it doesn't cover.
  */
-async function translateSong(lines: string[], to: string, track: Track): Promise<{ trans: string[]; byMachine: boolean[]; by: string | null }> {
+async function translateSong(lines: string[], to: string, track: Track, machineOnly: boolean): Promise<{ trans: string[]; byMachine: boolean[]; by: string | null }> {
+  useLyricsBusy.setState({ offer: null });
   if (to === 'en') {
-    const human = await api.humanTranslation(track.title, track.artists.map((a) => a.name), track.album?.name).catch(() => null);
-    if (human) {
+    const human = await api.humanTranslation(track.title, track.artists.map((a) => a.name), track.album?.name, sourceLanguage(lines) ?? undefined).catch(() => null);
+    if (human) useLyricsBusy.setState({ offer: { videoId: track.videoId, source: human.source, url: human.url } });
+    if (human && !machineOnly) {
       const { text, matched } = alignTranslation(lines, human.pairs);
       const sung = lines.filter((l) => l.trim()).length;
       // Most lines matched: it's this song's translation (a few lines can differ from the lyrics shown).
@@ -264,12 +291,12 @@ async function translateSong(lines: string[], to: string, track: Track): Promise
 }
 
 /** Adds pronunciation and translations to lines, as the settings ask. */
-async function withAlternates(lines: string[], wantRoman: boolean, wantTrans: boolean, to: string, track: Track): Promise<{ roman: string[]; trans: string[]; byMachine: boolean[] }> {
+async function withAlternates(lines: string[], wantRoman: boolean, wantTrans: boolean, to: string, track: Track, machineOnly = false): Promise<{ roman: string[]; trans: string[]; byMachine: boolean[] }> {
   useLyricsBusy.setState({ busy: true });
   try {
     const [roman, { trans, byMachine, by }] = await Promise.all([
       wantRoman ? romanizeLines(lines) : Promise.resolve([] as string[]),
-      wantTrans ? translateSong(lines, to, track) : Promise.resolve({ trans: [] as string[], byMachine: [] as boolean[], by: null }),
+      wantTrans ? translateSong(lines, to, track, machineOnly) : Promise.resolve({ trans: [] as string[], byMachine: [] as boolean[], by: null }),
     ]);
     const empty = (list: string[]) => !list.some((line) => line.trim());
     const machine = byMachine.filter(Boolean).length;
@@ -277,7 +304,7 @@ async function withAlternates(lines: string[], wantRoman: boolean, wantTrans: bo
     useLyricsBusy.setState({ noPronunciation: wantRoman && empty(roman), noTranslation: wantTrans && empty(trans), translatedBy: by, sources });
     // With translation on, each song's translation says where it came from as it shows up (once per
     // song and language, not again when pronunciation is turned on or off).
-    const key = `${track.videoId}|${to}`;
+    const key = `${track.videoId}|${to}|${machineOnly}`;
     if (sources && key !== announcedFor) {
       announcedFor = key;
       useLyricsBusy.setState({ announce: Date.now() });
@@ -334,6 +361,7 @@ function SyncedLyrics({ track, full, onMissing }: { track: Track; full: boolean;
   const wantRoman = useLibrary((s) => s.settings.lyricsPronunciation);
   const wantTrans = useLibrary((s) => s.settings.lyricsTranslation);
   const to = useLibrary((s) => s.settings.lyricsTranslateTo) || 'en';
+  const machineOnly = useLibrary((s) => s.settings.lyricsMachineOnly?.includes(track.videoId) ?? false);
   const scale = useLibrary((s) => s.settings.lyricsScale);
   const font = useLibrary((s) => s.settings.lyricsFont);
   const align = useLibrary((s) => s.settings.lyricsAlign);
@@ -431,11 +459,11 @@ function SyncedLyrics({ track, full, onMissing }: { track: Track; full: boolean;
     if (!wantTrans) el.showTranslation = false;
     let alive = true;
     const texts = loaded.map((l) => l.text.map((x) => x.text).join(''));
-    void withAlternates(texts, wantRoman && kind !== 'none', wantTrans, to, track).then(({ roman, trans, byMachine }) => alive && setAlt({ roman, trans, byMachine, wantRoman, wantTrans }));
+    void withAlternates(texts, wantRoman && kind !== 'none', wantTrans, to, track, machineOnly).then(({ roman, trans, byMachine }) => alive && setAlt({ roman, trans, byMachine, wantRoman, wantTrans }));
     return () => {
       alive = false;
     };
-  }, [loaded, wantRoman, wantTrans, to, kind]);
+  }, [loaded, wantRoman, wantTrans, to, kind, machineOnly]);
 
   // The lines am-lyrics shows: your timing, then pronunciation and translation, written back onto them.
   const timing = useLyricsTiming(track.videoId);
@@ -474,17 +502,18 @@ function PlainLyrics({ track, full }: { track: Track; full: boolean }) {
   const wantRoman = useLibrary((s) => s.settings.lyricsPronunciation);
   const wantTrans = useLibrary((s) => s.settings.lyricsTranslation);
   const to = useLibrary((s) => s.settings.lyricsTranslateTo) || 'en';
+  const machineOnly = useLibrary((s) => s.settings.lyricsMachineOnly?.includes(track.videoId) ?? false);
   const lines = useMemo(() => (data?.text ?? '').split('\n'), [data?.text]);
   const kind = useMemo(() => (lines.some((l) => l.trim()) ? pronunciationKind(lines) : null), [lines]);
   const [alt, setAlt] = useState<{ roman: string[]; trans: string[]; byMachine: boolean[] }>({ roman: [], trans: [], byMachine: [] });
   useEffect(() => {
     if (!data?.text) return;
     let alive = true;
-    void withAlternates(lines, wantRoman && kind !== 'none', wantTrans, to, track).then((r) => alive && setAlt(r));
+    void withAlternates(lines, wantRoman && kind !== 'none', wantTrans, to, track, machineOnly).then((r) => alive && setAlt(r));
     return () => {
       alive = false;
     };
-  }, [lines, wantRoman, wantTrans, to, kind, data?.text]);
+  }, [lines, wantRoman, wantTrans, to, kind, data?.text, machineOnly]);
   // Machine-translated lines among a person's translation: in italics.
   const mixed = alt.byMachine.some(Boolean) && alt.byMachine.some((m, i) => !m && !!alt.trans[i]);
   const scale = useLibrary((s) => s.settings.lyricsScale) || 1;

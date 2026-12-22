@@ -58,6 +58,15 @@ describe('postIsSong', () => {
     assert.equal(postIsSong('Kochu Kunjinte Achanoru (Remix) Lyrics English Translation – Vaazha 2 | Kalabhavan Mani', 'Kochu Kunjintachanoru (Remix)', ['Kalabhavan Mani']), true, 'split into words differently');
   });
 
+  test("another language's version of the song isn't its translation", () => {
+    const telugu = 'Are Bommale (Telugu) Lyrics English Translation – Vaazha 2 | Rzee';
+    assert.equal(postIsSong(telugu, 'Ada Bomale', ['Rzee'], undefined, 'ml'), false, 'Malayalam lyrics, a Telugu post');
+    assert.equal(postIsSong('Ada Bommale (Malayalam) Lyrics English Translation – Vaazha 2 | Rzee', 'Ada Bomale', ['Rzee'], undefined, 'ml'), true, 'the same language');
+    assert.equal(postIsSong('Ada Bommale Lyrics English Translation – Vaazha 2 | Rzee', 'Ada Bomale', ['Rzee'], undefined, 'ml'), true, 'a post naming no language');
+    assert.equal(postIsSong(telugu.replace('Are', 'Ada'), 'Ada Bommale', ['Rzee']), true, 'the song in Latin letters: language unknown, not judged');
+    assert.equal(postIsSong('Hukum Lyrics English Translation (Telugu) – Jailer | Anirudh', 'Hukum - Thalaivar Alappara - Tamil (From "Jailer")', ['Anirudh Ravichander']), false, 'the title names Tamil');
+  });
+
   test("another song's post, or the right name with no credit, is not the song's", () => {
     assert.equal(postIsSong(title, 'Senjudare', ['Someone Else']), false);
     assert.equal(postIsSong('Veezha Veera Lyrics English Translation – Om | Sai Abhyankkar', 'Senjudare', ['Sai Abhyankkar']), false);
