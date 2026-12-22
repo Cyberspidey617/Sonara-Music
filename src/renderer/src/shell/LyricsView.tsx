@@ -29,6 +29,21 @@ type AmLyricsElement = HTMLElement & {
   lineMotion: 'staggered' | 'uniform' | 'instant';
 };
 
+/** Indian scripts: Devanagari to Malayalam, and Sinhala. */
+export const INDIC = /[\u0900-\u0DFF]/;
+
+/**
+ * A long-held short word is drawn letter by letter, each letter a box of its own. In an Indian
+ * script that tears vowel signs and conjuncts off their letters, so those words keep the smooth
+ * sweep instead.
+ */
+{
+  type Motion = (text: string, durationMs: number, background?: boolean) => string;
+  const cls = customElements.get('am-lyrics') as unknown as { characterMotionMode?: Motion } | undefined;
+  const own = cls?.characterMotionMode;
+  if (cls && own) cls.characterMotionMode = (text, durationMs, background) => (INDIC.test(text) ? 'none' : own.call(cls, text, durationMs, background));
+}
+
 /** Styles added inside am-lyrics' shadow root for the lyrics settings. */
 function customStyles(align: 'left' | 'center', controls: boolean): string {
   let css = '';
@@ -40,6 +55,9 @@ function customStyles(align: 'left' | 'center', controls: boolean): string {
   if (!controls) css += '.lyrics-header { display: none !important; }';
   // Pronunciation and translation come from our own toolbar (better for Indian languages).
   css += '.header-controls { display: none !important; }';
+  // Each syllable is painted only inside its box, and the marks Indian scripts carry above and below
+  // the line reach out of it: room for them, without moving the lines apart.
+  css += '.lyrics-syllable { padding-block: .35em; margin-block: -.35em; }';
   css += '.lyrics-romanization-container, .lyrics-translation-container { opacity: .78; font-weight: 600; }';
   // Machine-translated lines among a person's translation: in italics, a little fainter.
   css += '.lyrics-translation-container.by-machine { font-style: italic; opacity: .55; }';
