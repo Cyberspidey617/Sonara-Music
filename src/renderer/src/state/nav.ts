@@ -52,7 +52,7 @@ const heading = (way: 'forward' | 'back') => {
   const { dataset } = document.documentElement;
   dataset.nav = way;
   clearTimeout(settled);
-  settled = setTimeout(() => delete dataset.nav, 900);
+  settled = setTimeout(() => delete dataset.nav, 1050);
 };
 const same = (a: Route, b: Route) => JSON.stringify(a) === JSON.stringify(b);
 

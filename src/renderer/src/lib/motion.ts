@@ -73,7 +73,9 @@ function update() {
       if (edge < ZONE) {
         const fade = 1 - edge / ZONE;
         const dist = Math.hypot(dx, dy) || 1;
-        light = (Math.atan2(-dx, dy) * 180) / Math.PI;
+        // The light swings toward the pointer but stays by the corners: lit from straight below or above, a
+        // whole long edge would shine.
+        light = REST_LIGHT + 40 * Math.sin(Math.atan2(-dx, dy) - (REST_LIGHT * Math.PI) / 180) * fade;
         const nx = dx / dist;
         const ny = dy / dist;
         const stretch = Math.min(dist / 240, 1) * 0.18 * fade * k;
@@ -87,8 +89,8 @@ function update() {
     }
     if (pressed && (el === pressed || el.contains(pressed))) {
       // Liquid squish: wider and shorter under the finger.
-      sx *= 1 + 0.06 * k;
-      sy *= 1 - 0.08 * k;
+      sx *= 1 + 0.09 * k;
+      sy *= 1 - 0.12 * k;
     }
     setLight(el, light);
     el.style.setProperty('--ex', `${tx.toFixed(2)}px`);
@@ -164,7 +166,7 @@ if (typeof document !== 'undefined') {
  * Scrolling a page past its top or bottom pulls it a little further, against growing resistance, and
  * a spring brings it back. The page's content moves (not the scroller), so its scroll never changes.
  */
-const PULL_MAX = 84; // px
+const PULL_MAX = 120; // px
 export function installBounce() {
   let el: HTMLElement | null = null;
   let offset = 0;
@@ -175,7 +177,7 @@ export function installBounce() {
   const step = (now: number) => {
     const dt = Math.min((now - last) / 1000, 1 / 30);
     last = now;
-    velocity += (-190 * offset - 20 * velocity) * dt;
+    velocity += (-190 * offset - 13 * velocity) * dt;
     offset += velocity * dt;
     if (!el?.isConnected || (Math.abs(offset) < 0.3 && Math.abs(velocity) < 4)) {
       el?.style.removeProperty('translate');
@@ -208,7 +210,7 @@ export function installBounce() {
       el = page;
       const pixels = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
       const room = Math.max(0, 1 - Math.abs(offset) / PULL_MAX);
-      velocity += -Math.sign(pixels) * Math.min(Math.abs(pixels), 120) * 9 * room;
+      velocity += -Math.sign(pixels) * Math.min(Math.abs(pixels), 120) * 11 * room;
       if (!running) {
         running = true;
         last = performance.now();

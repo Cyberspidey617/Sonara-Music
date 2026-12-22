@@ -143,8 +143,8 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
   const { radius, key } = options;
   // Clear glass (Settings › Appearance › Glass) bends more, over a wider rim, and blurs less.
   const clear = useLibrary((s) => (s.settings.glassStyle ?? 'clear') === 'clear');
-  const band = Math.round((options.band ?? 18) * (clear ? 1.2 : 1));
-  const strength = (options.strength ?? 46) * (clear ? 1.25 : 1);
+  const band = Math.round((options.band ?? 18) * (clear ? 1.5 : 1));
+  const strength = (options.strength ?? 46) * (clear ? 1.75 : 1);
   const blur = (options.blur ?? 14) * (clear ? (options.text ? 0.7 : 0.3) : 1);
   // Settings › Appearance › Glass blur, as a factor of this control's own frosting (the CSS glass scales to match).
   const blurScale = useLibrary((s) => s.settings.glassBlur ?? 1);
