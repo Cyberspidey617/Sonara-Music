@@ -219,7 +219,7 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
   if (!ready || reduce || !supportsLens) return undefined;
   // A floor, whatever the blur setting: text stays readable, and what's behind a control melts into
   // the glass rather than tangling with its icons.
-  const frost = Math.max(options.text ? 14 : clear ? 5 : 0, blur * blurScale);
+  const frost = Math.max(options.text ? 14 : clear ? 2 : 0, blur * blurScale);
   // Frosted first, then bent: the rim curves a smooth image instead of tearing sharp letters.
   const value = `blur(${frost}px) url(#${id}) saturate(var(--glass-saturate)) brightness(var(--glass-light))`;
   return { backdropFilter: value, WebkitBackdropFilter: value } as CSSProperties;
