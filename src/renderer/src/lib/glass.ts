@@ -32,6 +32,20 @@ function svgDefs(): SVGDefsElement {
   return defs;
 }
 
+/**
+ * How far light is pushed sideways at `t` (0 the edge, 1 where the glass turns flat), 0..1: Snell's law
+ * through a rounded, squircle-shaped bevel of ordinary glass. Steep right at the edge, then easing out
+ * with no visible seam.
+ */
+function bend(t: number): number {
+  const u = 1 - t;
+  const slope = u ** 3 / Math.max(1 - u ** 4, 1e-4) ** 0.75;
+  const angle = Math.atan(slope);
+  const inside = Math.asin(Math.sin(angle) / 1.5);
+  const height = (1 - u ** 4) ** 0.25;
+  return Math.min(1, Math.tan(angle - inside) * (height + 0.9));
+}
+
 /** Signed distance from a point to a rounded rectangle's edge (negative inside). */
 function sdf(px: number, py: number, w: number, h: number, r: number): number {
   const qx = Math.abs(px - w / 2) - (w / 2 - r);
@@ -63,7 +77,7 @@ function lensMap(w: number, h: number, radius: number, band: number): HTMLCanvas
         const len = Math.hypot(gx, gy) || 1;
         nx = gx / len;
         ny = gy / len;
-        s = (1 - d / band) ** 2.2;
+        s = bend(d / band);
       }
       const i = (y * w + x) * 4;
       img.data[i] = 128 + nx * s * 127;
@@ -121,7 +135,7 @@ let lensCount = 0;
 
 /**
  * Real refraction for a floating glass control. Returns the style to put on
- * the element (a backdrop-filter with the lens first, then the frosting), or
+ * the element (a backdrop-filter: the frosting, then the lens), or
  * nothing where the platform or the person's settings say otherwise. `text`: it
  * holds text to read (menus, dialogs), so it stays more frosted.
  */
@@ -129,8 +143,8 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
   const { radius, key } = options;
   // Clear glass (Settings › Appearance › Glass) bends more, over a wider rim, and blurs less.
   const clear = useLibrary((s) => (s.settings.glassStyle ?? 'clear') === 'clear');
-  const band = Math.round((options.band ?? 18) * (clear ? 1.35 : 1));
-  const strength = (options.strength ?? 46) * (clear ? 1.7 : 1);
+  const band = Math.round((options.band ?? 18) * (clear ? 1.2 : 1));
+  const strength = (options.strength ?? 46) * (clear ? 1.25 : 1);
   const blur = (options.blur ?? 14) * (clear ? (options.text ? 0.7 : 0.3) : 1);
   // Settings › Appearance › Glass blur, as a factor of this control's own frosting (the CSS glass scales to match).
   const blurScale = useLibrary((s) => s.settings.glassBlur ?? 1);
@@ -203,8 +217,11 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
   }, [ref, id, radius, band, strength, reduce, key]);
 
   if (!ready || reduce || !supportsLens) return undefined;
-  // Text stays readable whatever the blur setting: never less than this over a busy page.
-  const value = `url(#${id}) blur(${Math.max(options.text ? 14 : 0, blur * blurScale)}px) saturate(1.9) brightness(1.06)`;
+  // A floor, whatever the blur setting: text stays readable, and what's behind a control melts into
+  // the glass rather than tangling with its icons.
+  const frost = Math.max(options.text ? 14 : clear ? 5 : 0, blur * blurScale);
+  // Frosted first, then bent: the rim curves a smooth image instead of tearing sharp letters.
+  const value = `blur(${frost}px) url(#${id}) saturate(var(--glass-saturate)) brightness(var(--glass-light))`;
   return { backdropFilter: value, WebkitBackdropFilter: value } as CSSProperties;
 }
 

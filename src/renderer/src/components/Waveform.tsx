@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Settings } from '@shared/types';
-import { useArtworkColors, useThemeColors } from '@/lib/appearance';
+import { isLightTheme, useArtworkColors, useThemeColors } from '@/lib/appearance';
 import { hexToRgb, type Rgb } from '@/lib/palette';
 import { getAnalyser, spectrumLevels } from '@/lib/waveform';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -17,14 +17,22 @@ const mix = ([r, g, b]: Rgb, amount: number) => `rgb(${Math.round(r + (255 - r) 
 /** One colour as the waveform's gradient: the colour at the ends, lighter inward, white at the centre. */
 const stopsFor = (base: Rgb) => [mix(base, 0), mix(base, 0.55), '#FFFFFF', mix(base, 0.55), mix(base, 0)];
 
+/** On the light theme it deepens toward the centre instead: white would vanish on it. */
+const LAVENDER_LIGHT = ['#A78BFA', '#7C5CE0', '#4C2FA8', '#7C5CE0', '#A78BFA'];
+const deep = (base: Rgb, keep: number) => `rgb(${base.map((c) => Math.round(c * keep)).join(' ')})`;
+const stopsOnLight = (base: Rgb) => [mix(base, 0), deep(base, 0.72), deep(base, 0.45), deep(base, 0.72), mix(base, 0)];
+
 /** The gradient for the chosen colour; "song" follows the playing artwork (lavender until it's read). */
 export function useWaveStops(s: Settings): string[] {
   const art = useArtworkColors(s.waveColor === 'song');
   const { accent } = useThemeColors(s);
-  if (s.waveColor === 'song') return art.accent ? stopsFor(art.accent) : LAVENDER;
-  if (s.waveColor === 'accent') return stopsFor(accent);
-  if (s.waveColor === 'custom') return stopsFor(hexToRgb(s.waveCustomColor || '#a78bfa'));
-  return LAVENDER;
+  const light = isLightTheme(s);
+  const ramp = light ? stopsOnLight : stopsFor;
+  const lavender = light ? LAVENDER_LIGHT : LAVENDER;
+  if (s.waveColor === 'song') return art.accent ? ramp(art.accent) : lavender;
+  if (s.waveColor === 'accent') return ramp(accent);
+  if (s.waveColor === 'custom') return ramp(hexToRgb(s.waveCustomColor || '#a78bfa'));
+  return lavender;
 }
 
 /**
