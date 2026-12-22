@@ -7,7 +7,7 @@
  * shared/types.ts. They are defensive on purpose: YouTube changes its
  * responses often, and a missing field should drop one item, not a page.
  */
-import { fewViews, LYRIC_LIKE, matchScore, NOT_A_VIDEO, otherTake, parseViews, popularity, queriesFor, RECENT, stillOrNarrow } from './videoMatch';
+import { fewViews, LYRIC_LIKE, matchScore, NOT_A_VIDEO, otherTake, parseViews, popularity, queriesFor, RECENT, stillOrNarrow, videoTypeScore } from './videoMatch';
 import { pairedVideo } from './account';
 import vm from 'node:vm';
 import { Innertube, Platform, UniversalCache, YTNodes, type Types } from 'youtubei.js';
@@ -354,6 +354,10 @@ function searchRows(contents: AnyNode[] | undefined): AnyNode[] {
   }
   return rows;
 }
+
+/** YouTube Music's own label on a row's video (MUSIC_VIDEO_TYPE_OMV, _UGC, _ATV…), on its play button or the row. */
+const musicVideoType = (row: AnyNode): string | undefined =>
+  (row?.overlay?.content?.endpoint?.payload ?? row?.endpoint?.payload)?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType;
 
 /** Podcast episodes and shows, and user profiles, aren't music. */
 function isNotMusic(row: AnyNode): boolean {
@@ -774,8 +778,9 @@ async function realPicture(yt: Innertube, videoId: string, songTitle: string, ly
 /**
  * A song's music video. First YouTube Music's own Song/Video pairing (when you're signed in: the
  * switch its app shows, with how the two line up); otherwise its Videos results, judged strictly
- * (the same title, take and artist, a length within 90 s, a real picture). Never a lyric video or the
- * audio on a still picture. Nothing is better than the wrong video.
+ * (the same title, take and artist, a length within 90 s, a real picture), an official music video
+ * winning a tie with an upload. Never a lyric video or the audio on a still picture. Nothing is
+ * better than the wrong video.
  */
 export async function findMusicVideo(track: { videoId: string; title: string; artists: string[]; duration?: number; isVideo?: boolean; album?: string; explicit?: boolean }): Promise<FoundVideo | null> {
   if (track.isVideo) return { videoId: track.videoId, synced: true, title: track.title, channel: track.artists[0] ?? '' };
@@ -801,6 +806,8 @@ export async function findMusicVideo(track: { videoId: string; title: string; ar
   const official: { score: number; video: Track }[] = [];
   // YouTube Music's credits for each video it listed: YouTube's own search knows only the channel.
   const credits = new Map<string, string[]>();
+  // YouTube Music's own label on each video it listed (official music video, upload, song audio).
+  const typeScores = new Map<string, number | null>();
 
   const judge = async (query: string) => {
     const results = await yt.music.search(query, { type: 'video' }).catch(() => null);
@@ -820,6 +827,9 @@ export async function findMusicVideo(track: { videoId: string; title: string; ar
     // Names only: a row's byline can also carry a date or a view count.
     const names = video.artists.map((a) => a.name).filter((n) => !/\b(19|20)\d\d\b|\bviews?\b|\bago\b/i.test(n));
     if (names.length) credits.set(video.videoId, names);
+    const typeScore = videoTypeScore(musicVideoType(row));
+    typeScores.set(video.videoId, typeScore);
+    if (typeScore === null) return;
     const title = video.title.toLowerCase();
     if (NOT_A_VIDEO.test(title)) return;
     seen.add(video.videoId);
@@ -838,7 +848,7 @@ export async function findMusicVideo(track: { videoId: string; title: string; ar
     const score = matchScore({ title: video.title, artists: video.artists.map((a) => a.name), ...(video.duration && { duration: video.duration }), ...(video.explicit !== undefined && { explicit: video.explicit }), ...(video.album?.name && { album: video.album.name }) }, target);
     // The row's "… • 417M views".
     const views = parseViews(String(row.views ?? '') || JSON.stringify(row.flex_columns ?? row.subtitle ?? ''));
-    if (score !== null && !fewViews(views)) official.push({ score: score + popularity(views), video });
+    if (score !== null && !fewViews(views)) official.push({ score: score + popularity(views) + typeScore, video });
   };
 
   // 2. YouTube Music's Videos results.
@@ -874,7 +884,8 @@ export async function findMusicVideo(track: { videoId: string; title: string; ar
         const title = String(v.title?.text ?? v.title ?? '');
         const channel = String(v.author?.name ?? '').replace(/\s*-\s*Topic$/i, '');
         const seconds = Number(v.duration?.seconds) || undefined;
-        if (!id || !title || !channel || judged.has(id) || id === track.videoId) continue;
+        const typeScore = typeScores.has(id) ? typeScores.get(id)! : 0;
+        if (!id || !title || !channel || judged.has(id) || id === track.videoId || typeScore === null) continue;
         const lower = title.toLowerCase();
         // A lyric video or visualizer, only as a new song's stopgap: from the artist's or a trusted
         // label's own channel (the match below), uploaded in the last few months.
@@ -887,7 +898,7 @@ export async function findMusicVideo(track: { videoId: string; title: string; ar
         const artists = [channel, ...(credits.get(id) ?? [])];
         const score = matchScore({ title, artists, ...(seconds && { duration: seconds }) }, target);
         const views = parseViews(String(v.view_count?.text ?? v.short_view_count?.text ?? ''));
-        if (score !== null && !fewViews(views)) (lyricLike ? stopgaps : more).push({ score: score + popularity(views), video: { videoId: id, title, artists: artists.map((name) => ({ name })), ...(seconds && { duration: seconds }) } });
+        if (score !== null && !fewViews(views)) (lyricLike ? stopgaps : more).push({ score: score + popularity(views) + typeScore, video: { videoId: id, title, artists: artists.map((name) => ({ name })), ...(seconds && { duration: seconds }) } });
       }
     }
     video = await pick(more);

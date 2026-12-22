@@ -283,10 +283,11 @@ export function matchScore(candidate: MatchCandidate, target: MatchTarget): numb
   const shared = exact || byLabel || wantNames.some((w) => gotNames.some((g) => sameArtist(w, g)));
   const drift = target.duration && candidate.duration ? Math.abs(target.duration - candidate.duration) : null;
   // Credited to someone else: only a label's or broadcaster's own upload (its channel named like one),
-  // naming the song's artist in its title, and running the same length to the second (the same
-  // master). A re-upload by anyone else is the audio on a still picture, or a cover.
+  // naming the song's artist in its title, and running the same length within a few seconds (the
+  // same master, give or take a breath of silence at either end). A re-upload by anyone else is the
+  // audio on a still picture, or a cover.
   if (!shared) {
-    if (drift === null || drift > 2) return null;
+    if (drift === null || drift > 3) return null;
     if (!LABEL_CHANNEL.test(gotNames.join(' '))) return null;
     // By name or by either part of it ("Anirudh" for Anirudh Ravichander).
     if (!namesArtist) return null;
@@ -311,6 +312,20 @@ export function matchScore(candidate: MatchCandidate, target: MatchTarget): numb
 }
 
 // What a search result is, before whether it is the song: rules youtube.ts applies to each candidate.
+
+/**
+ * What YouTube Music's own label on a video is worth. Its official music video (marked so by the
+ * artist or label) wins a tie with an upload of the same song, but only a tie: labels' own famous
+ * videos often come marked uploads, and a dub marked official mustn't beat the original with ten
+ * times its views. The song's audio is no music video (null). A video marked a podcast episode can
+ * be a label's own, so it's judged like an upload.
+ */
+export const OFFICIAL_VIDEO_BONUS = 10;
+export function videoTypeScore(type: string | undefined): number | null {
+  if (type === 'MUSIC_VIDEO_TYPE_OMV') return OFFICIAL_VIDEO_BONUS;
+  if (type === 'MUSIC_VIDEO_TYPE_ATV') return null;
+  return 0;
+}
 
 /** Not a music video: a lyric video, the audio on a still picture, a fan edit, a clip. */
 export const NOT_A_VIDEO = /\b(lyrics?|lyrical|audio|visuali[sz]er|jukebox|bass boosted|lofi|tutorial|status|whatsapp|shorts?|teaser|trailer|promo|glimpse|eclipsa|8d|reaction|making of|subs?|subtitles?|subbed|translations?|traduction|tradução|traducida|letra|legendado)\b|แปล|中字|歌詞/;

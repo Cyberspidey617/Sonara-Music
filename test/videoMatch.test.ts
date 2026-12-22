@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { fewViews, LYRIC_LIKE, matchScore, NOT_A_VIDEO, otherTake, parseViews, popularity, RECENT, stillOrNarrow, type MatchTarget } from '../src/main/videoMatch';
+import { fewViews, LYRIC_LIKE, matchScore, NOT_A_VIDEO, otherTake, parseViews, popularity, RECENT, stillOrNarrow, videoTypeScore, type MatchTarget } from '../src/main/videoMatch';
 
 const naalNaalVe: MatchTarget = { title: 'Naal Naal Ve', artists: ['Darshan Raval', 'Suvarna Tiwari'], duration: 188 };
 const senjudare: MatchTarget = {
@@ -47,6 +47,13 @@ describe('matchScore', () => {
 
   test('a sequel ("Mayavi 2.0") is another song', () => {
     assert.equal(matchScore({ title: 'Mayavi 2.0', artists: ['Sanjith Hegde'], duration: 250 }, mayavi), null);
+  });
+
+  test("the film's own channel, its video 3 s shorter than the album song, is the song", () => {
+    const malare: MatchTarget = { title: 'Malare', artists: ['Vijay Yesudas'], duration: 317, album: 'Premam' };
+    const own = { title: 'Premam Malare Video Song | Rajesh Murugesan | Vijay Yesudas', artists: ['Anwar Rasheed Entertainment Official'] };
+    assert.notEqual(matchScore({ ...own, duration: 314 }, malare), null);
+    assert.equal(matchScore({ ...own, duration: 312 }, malare), null);
   });
 
   test("anyone else's re-upload is not the official video", () => {
@@ -129,5 +136,29 @@ describe('stillOrNarrow', () => {
   test('no H.264 stream or no frames: no evidence, so it is shown', () => {
     assert.equal(stillOrNarrow([{ width: 1920, height: 1080, mime_type: 'video/webm; codecs="vp9"', average_bitrate: 50_000 }]), false);
     assert.equal(stillOrNarrow([]), false);
+  });
+});
+
+describe("YouTube Music's label on a video", () => {
+  const rowdyBaby: MatchTarget = { title: 'Rowdy Baby', artists: ['Dhanush', 'Dhee', 'Yuvan Shankar Raja'], duration: 282, album: 'Maari 2 (Original Motion Picture Soundtrack)' };
+  const score = (title: string, channel: string, duration: number, views: number, type: string) =>
+    matchScore({ title, artists: [channel], duration }, rowdyBaby)! + popularity(views) + videoTypeScore(type)!;
+
+  test('the song audio is no music video; uploads, podcast-marked videos and unlabelled rows are judged as before', () => {
+    assert.equal(videoTypeScore('MUSIC_VIDEO_TYPE_ATV'), null);
+    assert.equal(videoTypeScore('MUSIC_VIDEO_TYPE_UGC'), 0);
+    assert.equal(videoTypeScore('MUSIC_VIDEO_TYPE_PODCAST_EPISODE'), 0);
+    assert.equal(videoTypeScore(undefined), 0);
+    assert.ok(videoTypeScore('MUSIC_VIDEO_TYPE_OMV')! > 0);
+  });
+
+  test('an official video wins a tie with an upload of the same song', () => {
+    assert.ok(score('Rowdy Baby (Video Song)', 'Dhanush', 282, 1_000_000, 'MUSIC_VIDEO_TYPE_OMV') > score('Rowdy Baby (Video Song)', 'Dhanush', 282, 1_000_000, 'MUSIC_VIDEO_TYPE_UGC'));
+  });
+
+  test("but a dub marked official doesn't beat the label's original, marked an upload, with far more views", () => {
+    const original = score('Maari 2 - Rowdy Baby (Video Song) | Dhanush, Sai Pallavi | Yuvan Shankar Raja', 'Wunderbar Films', 284, 1_700_000_000, 'MUSIC_VIDEO_TYPE_UGC');
+    const dub = score('Maari 2 [Telugu] - Rowdy Baby (Video Song) | Dhanush,Sai Pallavi', 'Divo Music', 282, 47_000_000, 'MUSIC_VIDEO_TYPE_OMV');
+    assert.ok(original > dub);
   });
 });
