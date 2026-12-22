@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Lockup } from '@shared/types';
 import { Artwork } from '@/components/Artwork';
 import { openLockup } from '@/components/Lockup';
+import { useLiquidLens } from '@/lib/glass';
 import { useSuggestions } from '@/lib/queries';
 import { go, useNav } from '@/state/nav';
 import { useUi } from '@/state/ui';
@@ -70,6 +71,8 @@ export function SearchBar() {
   // Open, the field and its suggestions are one piece of glass: a panel drops down from behind the
   // field (which gives up its own glass meanwhile), so nothing is glass inside glass and the blur holds.
   const dropped = rows.length > 0;
+  const field = useRef<HTMLDivElement>(null);
+  const lens = useLiquidLens(field, { band: 13, strength: 28, blur: 18 });
   return (
     <div ref={box} className="app-no-drag relative h-[34px] w-full">
       {dropped && (
@@ -111,6 +114,8 @@ export function SearchBar() {
         </div>
       )}
       <div
+        ref={field}
+        style={dropped ? undefined : lens}
         data-elastic="0.3"
         className={`relative z-50 h-full w-full rounded-pill transition-[box-shadow] ${dropped ? '' : 'glass elastic after:opacity-80 focus-within:shadow-[0_0_0_3px_rgb(var(--keyColor-rgb)/0.35),var(--glass-shadow)]'}`}
       >

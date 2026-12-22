@@ -10,7 +10,7 @@ export function MenuLayer() {
   const close = useMenu((s) => s.close);
   const ref = useRef<HTMLDivElement>(null);
   // Menus are small floating glass: they refract what's behind their rim.
-  const lens = useLiquidLens(ref, { band: 14, strength: 30, blur: 28, key: entries });
+  const lens = useLiquidLens(ref, { band: 14, strength: 30, blur: 28, text: true, key: entries });
   const [position, setPosition] = useState<{ left: number; top: number; origin: string } | null>(null);
 
   useLayoutEffect(() => {

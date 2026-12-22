@@ -122,10 +122,16 @@ let lensCount = 0;
 /**
  * Real refraction for a floating glass control. Returns the style to put on
  * the element (a backdrop-filter with the lens first, then the frosting), or
- * nothing where the platform or the person's settings say otherwise.
+ * nothing where the platform or the person's settings say otherwise. `text`: it
+ * holds text to read (menus, dialogs), so it stays more frosted.
  */
-export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { radius?: number; band?: number; strength?: number; blur?: number; key?: unknown } = {}): CSSProperties | undefined {
-  const { radius, band = 18, strength = 46, blur = 14, key } = options;
+export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { radius?: number; band?: number; strength?: number; blur?: number; text?: boolean; key?: unknown } = {}): CSSProperties | undefined {
+  const { radius, key } = options;
+  // Clear glass (Settings › Appearance › Glass) bends more, over a wider rim, and blurs less.
+  const clear = useLibrary((s) => (s.settings.glassStyle ?? 'clear') === 'clear');
+  const band = Math.round((options.band ?? 18) * (clear ? 1.35 : 1));
+  const strength = (options.strength ?? 46) * (clear ? 1.7 : 1);
+  const blur = (options.blur ?? 14) * (clear ? (options.text ? 0.7 : 0.3) : 1);
   // Settings › Appearance › Glass blur, as a factor of this control's own frosting (the CSS glass scales to match).
   const blurScale = useLibrary((s) => s.settings.glassBlur ?? 1);
   const [id] = useState(() => `lens-${++lensCount}`);
@@ -197,7 +203,8 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
   }, [ref, id, radius, band, strength, reduce, key]);
 
   if (!ready || reduce || !supportsLens) return undefined;
-  const value = `url(#${id}) blur(${blur * blurScale}px) saturate(1.9) brightness(1.06)`;
+  // Text stays readable whatever the blur setting: never less than this over a busy page.
+  const value = `url(#${id}) blur(${Math.max(options.text ? 14 : 0, blur * blurScale)}px) saturate(1.9) brightness(1.06)`;
   return { backdropFilter: value, WebkitBackdropFilter: value } as CSSProperties;
 }
 

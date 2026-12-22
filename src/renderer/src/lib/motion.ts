@@ -18,7 +18,7 @@ export const prefersReducedMotion = () => reducedMotion?.matches ?? false;
 
 export const hasViewTransitions = typeof document !== 'undefined' && 'startViewTransition' in document;
 
-type StartViewTransition = (cb: () => void) => { finished: Promise<void> };
+type StartViewTransition = (cb: () => void) => { ready: Promise<void>; finished: Promise<void> };
 
 /** Runs a state change as a view transition, so named elements morph between the two states. */
 export function transition(change: () => void) {
@@ -27,7 +27,8 @@ export function transition(change: () => void) {
     change();
     return;
   }
-  start.call(document, () => flushSync(change));
+  // A newer change takes over from this one: its animation is skipped, which isn't an error.
+  start.call(document, () => flushSync(change)).ready.catch(() => undefined);
 }
 
 /* ---- Elastic glass ------------------------------------------------------------------- */
@@ -36,6 +37,17 @@ const ZONE = 90; // px around the element where it starts to react
 let pointer: { x: number; y: number } | null = null;
 let pressed: HTMLElement | null = null;
 let frame = 0;
+const REST_LIGHT = 135; // light from the top left, when no pointer is near
+const lights = new WeakMap<HTMLElement, number>();
+
+/** Turns the light on an element's rim to `deg`, the short way round from where it is. */
+function setLight(el: HTMLElement, deg: number) {
+  const from = lights.get(el) ?? REST_LIGHT;
+  const to = from + ((((deg - from) % 360) + 540) % 360) - 180;
+  if (Math.abs(to - from) < 0.5) return;
+  lights.set(el, to);
+  el.style.setProperty('--light', `${to.toFixed(1)}deg`);
+}
 
 function update() {
   frame = 0;
@@ -49,6 +61,7 @@ function update() {
     let ty = 0;
     let sx = 1;
     let sy = 1;
+    let light = REST_LIGHT;
     if (pointer) {
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
@@ -60,6 +73,7 @@ function update() {
       if (edge < ZONE) {
         const fade = 1 - edge / ZONE;
         const dist = Math.hypot(dx, dy) || 1;
+        light = (Math.atan2(-dx, dy) * 180) / Math.PI;
         const nx = dx / dist;
         const ny = dy / dist;
         const stretch = Math.min(dist / 240, 1) * 0.18 * fade * k;
@@ -76,6 +90,7 @@ function update() {
       sx *= 1 + 0.06 * k;
       sy *= 1 - 0.08 * k;
     }
+    setLight(el, light);
     el.style.setProperty('--ex', `${tx.toFixed(2)}px`);
     el.style.setProperty('--ey', `${ty.toFixed(2)}px`);
     el.style.setProperty('--esx', sx.toFixed(4));
@@ -141,4 +156,65 @@ if (typeof document !== 'undefined') {
     if (tilted) untilt(tilted);
     tilted = null;
   });
+}
+
+/* ---- Bouncy edges -------------------------------------------------------------------- */
+
+/*
+ * Scrolling a page past its top or bottom pulls it a little further, against growing resistance, and
+ * a spring brings it back. The page's content moves (not the scroller), so its scroll never changes.
+ */
+const PULL_MAX = 84; // px
+export function installBounce() {
+  let el: HTMLElement | null = null;
+  let offset = 0;
+  let velocity = 0;
+  let last = 0;
+  let running = false;
+
+  const step = (now: number) => {
+    const dt = Math.min((now - last) / 1000, 1 / 30);
+    last = now;
+    velocity += (-190 * offset - 20 * velocity) * dt;
+    offset += velocity * dt;
+    if (!el?.isConnected || (Math.abs(offset) < 0.3 && Math.abs(velocity) < 4)) {
+      el?.style.removeProperty('translate');
+      el = null;
+      offset = velocity = 0;
+      running = false;
+      return;
+    }
+    el.style.translate = `0 ${offset.toFixed(2)}px`;
+    requestAnimationFrame(step);
+  };
+
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.deltaY || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || prefersReducedMotion()) return;
+      const target = e.target as Element | null;
+      const main = target?.closest?.<HTMLElement>('main');
+      // Sliders use the wheel themselves.
+      if (!main || target!.closest('[role="slider"]')) return;
+      const atTop = e.deltaY < 0 && main.scrollTop <= 0;
+      const atEnd = e.deltaY > 0 && main.scrollTop + main.clientHeight >= main.scrollHeight - 1;
+      if (!atTop && !atEnd) return;
+      // A list inside the page that scrolls by itself isn't the page's edge.
+      for (let n = target; n && n !== main; n = n.parentElement)
+        if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return;
+      const page = main.querySelector<HTMLElement>('[data-page] > *');
+      if (!page) return;
+      if (el && el !== page) el.style.removeProperty('translate');
+      el = page;
+      const pixels = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      const room = Math.max(0, 1 - Math.abs(offset) / PULL_MAX);
+      velocity += -Math.sign(pixels) * Math.min(Math.abs(pixels), 120) * 9 * room;
+      if (!running) {
+        running = true;
+        last = performance.now();
+        requestAnimationFrame(step);
+      }
+    },
+    { passive: true },
+  );
 }

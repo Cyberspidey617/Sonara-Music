@@ -45,6 +45,15 @@ interface NavState {
 }
 
 let keys = 0;
+/** Which way the page change goes, for its animation (styles/global.css). */
+let settled: ReturnType<typeof setTimeout> | undefined;
+const heading = (way: 'forward' | 'back') => {
+  if (typeof document === 'undefined') return;
+  const { dataset } = document.documentElement;
+  dataset.nav = way;
+  clearTimeout(settled);
+  settled = setTimeout(() => delete dataset.nav, 900);
+};
 const same = (a: Route, b: Route) => JSON.stringify(a) === JSON.stringify(b);
 
 export const useNav = create<NavState>((set, get) => ({
@@ -64,6 +73,7 @@ export const useNav = create<NavState>((set, get) => ({
       return;
     }
     const entry = { route, key: keys++, scroll: 0 };
+    heading('forward');
     transition(() => {
       if (options?.replace) {
         const next = stack.slice();
@@ -74,8 +84,14 @@ export const useNav = create<NavState>((set, get) => ({
       }
     });
   },
-  back: () => transition(() => set((s) => ({ index: Math.max(0, s.index - 1) }))),
-  forward: () => transition(() => set((s) => ({ index: Math.min(s.stack.length - 1, s.index + 1) }))),
+  back: () => {
+    heading('back');
+    transition(() => set((s) => ({ index: Math.max(0, s.index - 1) })));
+  },
+  forward: () => {
+    heading('forward');
+    transition(() => set((s) => ({ index: Math.min(s.stack.length - 1, s.index + 1) })));
+  },
   saveScroll: (top) =>
     set((s) => {
       const stack = s.stack.slice();

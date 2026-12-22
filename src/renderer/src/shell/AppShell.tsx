@@ -1,5 +1,6 @@
 import { SearchBar } from './SearchBar';
 import { hasViewTransitions } from '@/lib/motion';
+import { useLiquidLens } from '@/lib/glass';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { MenuLayer } from '@/components/MenuLayer';
@@ -99,6 +100,8 @@ function TopBar({ scrolled }: { scrolled: boolean }) {
   const canBack = useNav((s) => s.index > 0);
   const canForward = useNav((s) => s.index < s.stack.length - 1);
   const { back, forward } = useNav.getState();
+  const pill = useRef<HTMLDivElement>(null);
+  const lens = useLiquidLens(pill, { band: 11, strength: 24, blur: 18 });
   const button = 'grid size-7 place-items-center rounded-full text-primary transition-colors hover:bg-white/10 disabled:text-tertiary disabled:hover:bg-transparent';
   return (
     // The toolbar floats over the content; where content scrolls beneath it, the scroll edge effect blurs it away.
@@ -106,7 +109,7 @@ function TopBar({ scrolled }: { scrolled: boolean }) {
       <div className={`scroll-edge-top pointer-events-none absolute inset-x-0 top-0 h-[84px] transition-opacity duration-300 ${scrolled ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
       <div className="relative flex h-full items-center gap-3 pr-[150px] pl-[calc(var(--content-left)+14px)]">
         {/* Back and forward act on the same thing, so they share one piece of glass. */}
-        <div data-elastic="0.6" className="glass elastic app-no-drag relative flex h-[34px] items-center gap-0.5 rounded-pill px-[3px]">
+        <div ref={pill} style={lens} data-elastic="0.6" className="glass elastic app-no-drag relative flex h-[34px] items-center gap-0.5 rounded-pill px-[3px]">
           <button className={button} disabled={!canBack} aria-label="Back" title="Back (Alt+←)" onClick={back}>
             <ChevronLeft size={19} strokeWidth={2.2} />
           </button>
@@ -240,7 +243,7 @@ export function AppShell() {
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)}
       >
         <TopBar scrolled={scrolled} />
-        <div key={entry.key} className={`@container/page min-h-full ${hasViewTransitions ? '' : 'animate-fade'} pt-(--titlebar-height) pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+48px)] pl-(--content-left)`}>
+        <div key={entry.key} data-page className={`@container/page min-h-full ${hasViewTransitions ? '' : 'animate-fade'} pt-(--titlebar-height) pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+48px)] pl-(--content-left)`}>
           <Suspense fallback={null}>
             <RoutePage route={entry.route} />
           </Suspense>

@@ -14,7 +14,7 @@ import type { SongAbout, Track } from '@shared/types';
 
 export function Modal({ title, children, onClose, width = 420 }: { title: string; children: ReactNode; onClose: () => void; width?: number }) {
   const sheet = useRef<HTMLDivElement>(null);
-  const lens = useLiquidLens(sheet, { band: 22, strength: 40, blur: 36 });
+  const lens = useLiquidLens(sheet, { band: 22, strength: 40, blur: 36, text: true });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);

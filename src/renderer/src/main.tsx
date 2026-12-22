@@ -19,6 +19,7 @@ if (new URLSearchParams(location.search).has('mini')) {
   void Promise.all([import('./App'), import('./state/downloads'), import('./lib/glass'), import('./lib/motion')]).then(([{ App }, downloads, glass, motion]) => {
     glass.installGlassGlow();
     motion.installElasticGlass();
+    motion.installBounce();
     downloads.initDownloads();
     render(<App />);
   });

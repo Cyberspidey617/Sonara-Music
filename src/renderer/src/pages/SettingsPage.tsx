@@ -641,13 +641,14 @@ function AppearanceTab() {
           <Toggle label="Dynamic accent" on={s.dynamicAccent} onChange={(dynamicAccent) => set({ dynamicAccent })} />
         </Row>
       </Section>
-      <Section title="Liquid Glass" footer="Like the Clear and Tinted options Apple added in macOS and iOS 26.1. With Windows’ Transparency effects turned off, glass becomes solid automatically.">
-        <Row title="Glass" detail="Clear lets more of the music show through. Tinted is frostier and easier to read.">
+      <Section title="Glass" footer="With Windows’ Transparency effects turned off, glass becomes solid automatically.">
+        <Row title="Style" detail="Clear is see-through and bends what’s behind its edges. Frosted is a soft blur. Tinted is nearly solid and easiest to read.">
           <Segmented
-            label="Liquid Glass"
+            label="Glass style"
             value={s.glassStyle}
             options={[
               { value: 'clear', label: 'Clear' },
+              { value: 'frosted', label: 'Frosted' },
               { value: 'tinted', label: 'Tinted' },
             ]}
             onChange={(glassStyle) => set({ glassStyle })}

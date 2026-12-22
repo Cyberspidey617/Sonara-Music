@@ -329,7 +329,7 @@ export interface Wrapped {
 }
 
 export type LyricsFont = 'inter' | 'dm-sans' | 'system' | 'serif' | 'rounded';
-export type GlassStyle = 'clear' | 'tinted';
+export type GlassStyle = 'clear' | 'frosted' | 'tinted';
 export type Backdrop = 'mesh' | 'artwork' | 'solid';
 export type StartPage = 'home' | 'liked' | 'music' | 'last';
 export type PageBackground = 'plain' | 'gradient' | 'artwork';
@@ -367,7 +367,7 @@ export interface Settings {
   pageTone: PageTone;
   /** A soft glow of the artwork's colour behind the whole app. */
   ambientGlow: boolean;
-  /** Apple's Liquid Glass look: Clear (more transparent) or Tinted (frostier). */
+  /** Clear (see-through, bends what's behind its edges), Frosted (a soft blur) or Tinted (nearly solid). */
   glassStyle: GlassStyle;
   /** How strongly glass blurs what's behind it, as a factor of the design's own blur (0 = none). */
   glassBlur: number;
