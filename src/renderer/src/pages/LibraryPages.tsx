@@ -15,6 +15,7 @@ import { Mosaic } from '@/components/Mosaic';
 import { Page } from '@/components/Page';
 import { EmptyState } from '@/components/States';
 import { TrackList } from '@/components/TrackList';
+import { useListTools } from '@/components/ListTools';
 
 function PlayActions({ tracks, label }: { tracks: Track[]; label: string }) {
   return (
@@ -32,6 +33,7 @@ function PlayActions({ tracks, label }: { tracks: Track[]; label: string }) {
 
 export function LikedPage() {
   const liked = useLibrary((s) => s.liked);
+  const list = useListTools(liked, 'Recently liked');
   return (
     <Page>
       <DetailHeader
@@ -48,7 +50,10 @@ export function LikedPage() {
       />
       <div className="px-(--body-gutter) pb-10">
         {liked.length ? (
-          <TrackList tracks={liked} source={{ label: 'Liked Songs' }} onRemove={(i) => useLibrary.getState().toggleLike(liked[i]!)} />
+          <>
+            {list.tools}
+            {list.empty ?? <TrackList tracks={list.view} source={{ label: 'Liked Songs' }} onRemove={(i) => useLibrary.getState().toggleLike(list.view[i]!)} />}
+          </>
         ) : (
           <EmptyState icon={<Heart size={36} strokeWidth={1.5} />} title="Songs you like appear here" body="Tap the heart on any song — in the player, a list, or the full-screen view — to save it." />
         )}
@@ -96,6 +101,7 @@ export function RecentPage() {
 
 export function LocalPlaylistPage({ id }: { id: string }) {
   const playlist = useLibrary((s) => s.playlists.find((p) => p.id === id));
+  const list = useListTools(playlist?.tracks ?? []);
   if (!playlist) return <EmptyState icon={<ListMusic size={36} strokeWidth={1.5} />} title="Playlist not found" body="It may have been deleted." />;
   const remove = (index: number) => {
     const track = playlist.tracks[index];
@@ -143,7 +149,8 @@ export function LocalPlaylistPage({ id }: { id: string }) {
       <div className="px-(--body-gutter) pb-10">
         {playlist.tracks.length ? (
           <>
-            <TrackList tracks={playlist.tracks} source={{ label: playlist.name }} onRemove={remove} />
+            {list.tools}
+            {list.empty ?? <TrackList tracks={list.view} source={{ label: playlist.name }} onRemove={(i) => remove(list.place(i))} />}
             <PlaylistRecommendations playlistId={id} name={playlist.name} tracks={playlist.tracks} />
           </>
         ) : (

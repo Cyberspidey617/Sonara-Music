@@ -14,11 +14,13 @@ import { PlayGlyph } from '@/components/icons';
 import { Page } from '@/components/Page';
 import { ErrorState, HeaderSkeleton, TrackListSkeleton } from '@/components/States';
 import { TrackList } from '@/components/TrackList';
+import { useListTools } from '@/components/ListTools';
 
 /** A YouTube Music playlist (not one of the user's own). */
 export function PlaylistPage({ id }: { id: string }) {
   const { data, error, isLoading, refetch } = usePlaylist(id);
   const saved = useLibrary((s) => s.playlists.find((p) => p.sourceId === id));
+  const list = useListTools(data?.tracks ?? []);
   if (isLoading)
     return (
       <>
@@ -86,7 +88,8 @@ export function PlaylistPage({ id }: { id: string }) {
         }
       />
       <div className="px-(--body-gutter) pb-10">
-        <TrackList tracks={data.tracks} source={source} />
+        {list.tools}
+        {list.empty ?? <TrackList tracks={list.view} source={source} />}
       </div>
     </Page>
   );

@@ -341,8 +341,19 @@ function compare(a: string, b: string): number {
 }
 
 /** After an update, once: what changed since the version you had. */
+/** Opens the notes of this version and the few before it (from the version number in Settings). */
+let openNotes: (() => void) | null = null;
+export const showReleaseNotes = () => openNotes?.();
+
 export function WhatsNew() {
-  const [shown, setShown] = useState<{ current: string; notes: typeof NOTES } | null>(null);
+  const [shown, setShown] = useState<{ current: string; notes: typeof NOTES; asked?: boolean } | null>(null);
+  useEffect(() => {
+    openNotes = () =>
+      void api.updateState().then(({ current }) => setShown({ current, notes: NOTES.filter((n) => compare(n.version, current) <= 0).slice(0, 4), asked: true }));
+    return () => {
+      openNotes = null;
+    };
+  }, []);
   useEffect(() => {
     void api.updateState().then(({ current }) => {
       const { settings, history, liked, updateSettings } = useLibrary.getState();
@@ -364,7 +375,7 @@ export function WhatsNew() {
   return (
     <Modal title={`What’s new in Sonara ${shown.current}`} onClose={close} width={500}>
       <div className="no-scrollbar max-h-[min(62vh,560px)] overflow-y-auto px-7">
-        <p className="type-body-reduced text-secondary">Sonara updated. Here’s what changed:</p>
+        <p className="type-body-reduced text-secondary">{shown.asked ? 'What changed in the latest versions:' : 'Sonara updated. Here’s what changed:'}</p>
         {shown.notes.map(({ version, notes }) => (
           <section key={version} className="mt-4">
             {shown.notes.length > 1 && <div className="mb-2 type-footnote font-bold tracking-[0.12em] text-tertiary uppercase">Version {version}</div>}

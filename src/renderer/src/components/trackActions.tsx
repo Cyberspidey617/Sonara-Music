@@ -72,7 +72,8 @@ function feedbackEntries(track: Track): MenuEntry[] {
 /** The actions every track offers, in its "…" menu and on right-click. */
 export function trackMenu(track: Track, extra: { removeFromPlaylist?: () => void; removeFromQueue?: () => void; fromHistory?: boolean } = {}): MenuEntry[] {
   const liked = useLibrary.getState().isLiked(track.videoId);
-  const artist = track.artists.find((a) => a.id);
+  // Every credited artist with a page, each its own "Go to" (a song often credits several).
+  const artists = track.artists.filter((a, i, all) => a.id && all.findIndex((b) => b.id === a.id) === i).slice(0, 5);
   const entries: MenuEntry[] = [
     { header: track.title },
     {
@@ -102,8 +103,8 @@ export function trackMenu(track: Track, extra: { removeFromPlaylist?: () => void
     { label: 'Add to Playlist…', icon: <ListPlus {...ICON} />, onSelect: () => useUi.getState().openDialog({ kind: 'add-to-playlist', tracks: [track] }) },
   ];
   entries.push({ separator: true }, ...feedbackEntries(track));
-  if (artist || track.album?.id) entries.push({ separator: true });
-  if (artist) entries.push({ label: `Go to ${artist.name}`, icon: <User {...ICON} />, onSelect: () => go({ name: 'artist', id: artist.id! }) });
+  if (artists.length || track.album?.id) entries.push({ separator: true });
+  for (const artist of artists) entries.push({ label: `Go to ${artist.name}`, icon: <User {...ICON} />, onSelect: () => go({ name: 'artist', id: artist.id! }) });
   if (track.album?.id) entries.push({ label: 'Go to Album', icon: <Disc3 {...ICON} />, onSelect: () => go(albumRoute(track.album!.id!)) });
   entries.push({ separator: true });
   if (isYouTubeId(track.videoId)) entries.push({
