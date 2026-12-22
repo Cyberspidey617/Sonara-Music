@@ -12,6 +12,7 @@ import type { Track } from '@shared/types';
 import { LYRIC_FONTS } from '@/lib/appearance';
 import { useLyricsFallback } from '@/lib/queries';
 import { useLibrary } from '@/state/library';
+import { useKaraoke } from '@/lib/equalizer';
 import { getPlayhead, usePlayer } from '@/state/player';
 
 type AmLyricsElement = HTMLElement & {
@@ -167,6 +168,7 @@ function LyricsTools({ kind, onResync, resynced }: { kind: 'indic' | 'online' | 
         {translationHint && <Hint text={translationHint} />}
         {note && <SourceNote text={note} />}
       </button>
+      <KaraokeTool btn={btn} state={state} />
       {onResync && (
         <button
           className={`${btn} ${state(!!resynced)}`}
@@ -178,6 +180,38 @@ function LyricsTools({ kind, onResync, resynced }: { kind: 'indic' | 'online' | 
         </button>
       )}
     </div>
+  );
+}
+
+/** Karaoke: the singer turned down, and how much of them to keep while it's on. */
+function KaraokeTool({ btn, state }: { btn: string; state: (active: boolean) => string }) {
+  const vocals = useKaraoke((s) => s.vocals);
+  const on = vocals < 1;
+  return (
+    <>
+      <button
+        className={`${btn} ${state(on)}`}
+        aria-pressed={on}
+        aria-label="Karaoke"
+        title={on ? 'Karaoke is on: click to bring the singer back' : 'Karaoke: turn the singer down and sing along'}
+        onClick={() => useKaraoke.setState({ vocals: on ? 1 : 0.15 })}
+      >
+        <MicVocal size={15} className="flex-none" /> <span className="@max-[520px]/lyrics:hidden">Karaoke</span>
+      </button>
+      {on && (
+        <input
+          type="range"
+          min={0}
+          max={90}
+          step={5}
+          value={Math.round(vocals * 100)}
+          onChange={(e) => useKaraoke.setState({ vocals: Number(e.target.value) / 100 })}
+          aria-label="Singer’s volume"
+          title={`Singer at ${Math.round(vocals * 100)}%`}
+          className="mx-1 w-20 accent-(--keyColor)"
+        />
+      )}
+    </>
   );
 }
 

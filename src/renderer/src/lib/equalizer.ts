@@ -12,6 +12,7 @@
  *   boost ("Prevent clipping"); cuts never lower the level.
  */
 import { EQ_FREQUENCIES, type EqSettings, type SpatialAudio } from '@shared/types';
+import { create } from 'zustand';
 import { useLibrary } from '@/state/library';
 
 export const EQ_MIN = -12;
@@ -97,6 +98,9 @@ const isFlat = (eq: EqSettings) => eq.bands.every((b) => b === 0) && preampFor(e
 type Graph = {
   ctx: AudioContext;
   bus: GainNode;
+  /** After Karaoke (or straight from the decks): into the equalizer, or past it. */
+  head: GainNode;
+  karaoke: Karaoke | null;
   preamp: GainNode;
   filters: BiquadFilterNode[];
   /** After the equalizer (or straight from the decks): into Spatial Audio, or to the output. */
@@ -115,6 +119,8 @@ const dbToGain = (db: number) => 10 ** (db / 20);
 function build() {
   const ctx = new AudioContext({ latencyHint: 'playback' });
   const bus = ctx.createGain();
+  const head = ctx.createGain();
+  bus.connect(head);
   const preamp = ctx.createGain();
   const filters = EQ_FREQUENCIES.map((f) => {
     const node = ctx.createBiquadFilter();
@@ -139,15 +145,88 @@ function build() {
   // Once an element feeds Web Audio it can't go back, so this only happens when first needed.
   for (const el of elements) ctx.createMediaElementSource(el).connect(bus);
   for (const el of elements) el.addEventListener('play', () => void ctx.resume());
-  graph = { ctx, bus, preamp, filters, post, out, meter, routed: null, spatial: null };
+  graph = { ctx, bus, head, karaoke: null, preamp, filters, post, out, meter, routed: null, spatial: null };
 }
 
 function route(to: 'direct' | 'eq') {
   if (!graph || graph.routed === to) return;
-  graph.bus.disconnect();
-  graph.bus.connect(to === 'eq' ? graph.preamp : graph.post);
+  graph.head.disconnect();
+  graph.head.connect(to === 'eq' ? graph.preamp : graph.post);
   graph.routed = to;
 }
+
+// ---- Karaoke ---------------------------------------------------------------------------
+
+/*
+ * The singer turned down, worked out here with nothing to download: a lead vocal is mixed in the
+ * centre (the same in both ears), so the centre is taken out (mid), keeping its bass (kick and bass
+ * guitar sit there too), while everything panned left or right (side) stays. Instruments in the
+ * centre go down with the voice, and a mono song keeps only its bass: it's a sing-along, not a studio.
+ */
+type Karaoke = { input: AudioNode; output: AudioNode; voice: GainNode; bassOnly: GainNode };
+
+function karaokeStage(ctx: AudioContext): Karaoke {
+  const split = ctx.createChannelSplitter(2);
+  const gain = (value: number) => {
+    const g = ctx.createGain();
+    g.gain.value = value;
+    return g;
+  };
+  const mid = gain(1);
+  const side = gain(1);
+  const [lMid, rMid, lSide, rSide] = [gain(0.5), gain(0.5), gain(0.5), gain(-0.5)];
+  split.connect(lMid, 0).connect(mid);
+  split.connect(rMid, 1).connect(mid);
+  split.connect(lSide, 0).connect(side);
+  split.connect(rSide, 1).connect(side);
+  // The centre's bass, kept whatever the slider says.
+  const low1 = filter(ctx, 'lowpass', 160);
+  const low2 = filter(ctx, 'lowpass', 160);
+  const voice = gain(1); // the full centre, at the slider's level
+  const bassOnly = gain(0); // the centre's bass, making up the rest
+  mid.connect(voice);
+  mid.connect(low1).connect(low2).connect(bassOnly);
+  const centre = gain(1);
+  voice.connect(centre);
+  bassOnly.connect(centre);
+  const merge = ctx.createChannelMerger(2);
+  const sideInverted = gain(-1);
+  centre.connect(merge, 0, 0);
+  centre.connect(merge, 0, 1);
+  side.connect(merge, 0, 0);
+  side.connect(sideInverted).connect(merge, 0, 1);
+  return { input: split, output: merge, voice, bassOnly };
+}
+
+/** How much of the singer Karaoke keeps (1: all of it, Karaoke off). Not kept across restarts. */
+export const useKaraoke = create<{ vocals: number }>(() => ({ vocals: 1 }));
+
+function applyKaraoke(vocals: number) {
+  if (!graph && vocals >= 1) return;
+  if (!graph) build();
+  const g = graph!;
+  if (!g.routed) route('direct');
+  if (vocals >= 1) {
+    if (g.karaoke) {
+      g.bus.disconnect();
+      g.bus.connect(g.head);
+      g.karaoke.output.disconnect();
+      g.karaoke = null;
+    }
+  } else {
+    if (!g.karaoke) {
+      g.karaoke = karaokeStage(g.ctx);
+      g.bus.disconnect();
+      g.bus.connect(g.karaoke.input);
+      g.karaoke.output.connect(g.head);
+    }
+    const now = g.ctx.currentTime;
+    g.karaoke.voice.gain.setTargetAtTime(vocals, now, 0.05);
+    g.karaoke.bassOnly.gain.setTargetAtTime(1 - vocals, now, 0.05);
+  }
+  if (elements.some((el) => !el.paused)) void g.ctx.resume();
+}
+useKaraoke.subscribe((s) => applyKaraoke(s.vocals));
 
 // ---- Spatial Audio --------------------------------------------------------------------
 
