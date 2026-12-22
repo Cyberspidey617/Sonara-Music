@@ -1,4 +1,4 @@
-import { Clapperboard, Download, Keyboard, MicVocal, Sparkles, WifiOff, type LucideIcon } from 'lucide-react';
+import { Clapperboard, Download, Keyboard, Languages, ListFilter, MicVocal, Sparkles, WifiOff, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Modal } from '@/components/Dialogs';
 import { api } from '@/lib/api';
@@ -9,6 +9,36 @@ type Note = { icon: LucideIcon; title: string; body: string; open?: () => void; 
 
 /** What each version brought, newest first. Shown once, after Sonara updates to it. */
 const NOTES: { version: string; notes: Note[] }[] = [
+  {
+    version: '2.3.10',
+    notes: [
+      {
+        icon: MicVocal,
+        title: 'Karaoke',
+        body: 'Turn the singer down from the lyrics toolbar and sing along, with a slider for how much of their voice to keep. It works best on songs with the voice in the middle of the mix.',
+      },
+      {
+        icon: ListFilter,
+        title: 'Find and sort in playlists',
+        body: 'Your playlists, Liked Songs and YouTube Music playlists have a search box and a sort by title, artist, album or length. A song’s menu now has Go to for every artist it credits.',
+      },
+      {
+        icon: Languages,
+        title: 'Translations you can choose',
+        body: 'Translations are remembered between restarts. For a song with a person’s translation, the Translate menu lets you pick it or machine-only, and open its page. Indian-script lyrics keep their letters whole, and English words written in Malayalam or Tamil read as English.',
+      },
+      {
+        icon: Clapperboard,
+        title: 'Better music videos',
+        body: 'Video mode now prefers each song’s official music video, using YouTube Music’s own labels.',
+      },
+      {
+        icon: Download,
+        title: 'When an update doesn’t install',
+        body: 'Sonara now tells you, says what got in the way, and lets you try again. Click the version number in Settings to see these notes any time.',
+      },
+    ],
+  },
   {
     version: '2.3.9',
     notes: [
