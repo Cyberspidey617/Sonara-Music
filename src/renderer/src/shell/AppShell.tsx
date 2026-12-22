@@ -229,7 +229,7 @@ export function AppShell() {
       {/* Ambient glow: the playing song's colour, softly behind everything. */}
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-1000"
-        style={{ opacity: glow ? 1 : 0, background: glow ? `radial-gradient(ellipse 70% 55% at 75% 0%, ${rgb(glow, 0.55)}, transparent 70%), radial-gradient(ellipse 50% 45% at 10% 100%, ${rgb(glow, 0.35)}, transparent 70%)` : undefined }}
+        style={{ opacity: glow ? 'var(--glow-strength)' : 0, background: glow ? `radial-gradient(ellipse 70% 55% at 75% 0%, ${rgb(glow, 0.55)}, transparent 70%), radial-gradient(ellipse 50% 45% at 10% 100%, ${rgb(glow, 0.35)}, transparent 70%)` : undefined }}
         aria-hidden="true"
       />
       <Sidebar />

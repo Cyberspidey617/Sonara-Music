@@ -1,5 +1,7 @@
 import { ArrowUpDown, Search, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Artwork } from './Artwork';
+import { PlayGlyph } from './icons';
 import type { Track } from '@shared/types';
 import { openMenuAt } from '@/state/menu';
 
@@ -39,8 +41,8 @@ export function useListTools(tracks: Track[], orderLabel = 'Playlist order') {
   const label = sort === 'order' ? orderLabel : SORTS.find((s) => s.id === sort)!.label;
   const tools =
     tracks.length > 1 ? (
-      <div className="mb-3 flex items-center justify-end gap-2">
-        <label className="flex h-8 w-[min(260px,45%)] items-center gap-2 rounded-pill bg-white/8 px-3 text-secondary focus-within:bg-white/12">
+      <>
+        <label className="flex h-8 w-[clamp(150px,22cqw,240px)] items-center gap-2 rounded-pill bg-white/8 px-3 text-secondary focus-within:bg-white/12">
           <Search size={14} className="flex-none" />
           <input
             className="min-w-0 flex-1 bg-transparent type-callout text-primary outline-none placeholder:text-tertiary"
@@ -57,8 +59,9 @@ export function useListTools(tracks: Track[], orderLabel = 'Playlist order') {
           )}
         </label>
         <button
-          className="flex h-8 items-center gap-1.5 rounded-pill bg-white/8 px-3 type-callout text-secondary hover:bg-white/12 hover:text-primary"
+          className="flex h-8 flex-none items-center gap-1.5 rounded-pill bg-white/8 px-3 type-callout text-secondary hover:bg-white/12 hover:text-primary"
           aria-label={`Sort: ${label}`}
+          title={`Sort: ${label}`}
           onClick={(e) =>
             openMenuAt(e.currentTarget, [
               { header: 'Sort by' },
@@ -66,10 +69,49 @@ export function useListTools(tracks: Track[], orderLabel = 'Playlist order') {
             ])
           }
         >
-          <ArrowUpDown size={14} /> {label}
+          <ArrowUpDown size={14} /> <span className="@max-[760px]/page:hidden">{label}</span>
         </button>
-      </div>
+      </>
     ) : null;
   const empty = !!query && !view.length ? <p className="py-10 text-center type-body-reduced text-tertiary">No songs here match “{query}”.</p> : null;
   return { view, place: (i: number) => places[i] ?? i, tools, empty };
+}
+
+/**
+ * A slim bar that pins under the toolbar once the page's header has scrolled away: the list's
+ * picture, name and Play, and its search and sort, so they're never a scroll back up.
+ * Put it right after the header.
+ */
+export function PinnedBar({ title, thumbnail, art, onPlay, children }: { title: string; thumbnail?: string; art?: ReactNode; onPlay?: () => void; children?: ReactNode }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const el = marker.current;
+    if (!el) return;
+    const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--titlebar-height')) || 44;
+    // Pinned while the header's bottom edge is above the toolbar.
+    const watch = new IntersectionObserver(([e]) => setPinned(!!e && !e.isIntersecting && e.boundingClientRect.top < top + 1), { root: el.closest('main'), rootMargin: `-${top}px 0px 0px 0px` });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <>
+      <div ref={marker} aria-hidden="true" className="h-px" />
+      <div className="sticky top-(--titlebar-height) z-20 h-0">
+        <div
+          inert={!pinned}
+          className={`glass-thick mx-(--body-gutter) mt-1.5 flex h-12 items-center gap-3 rounded-[16px] pr-2 pl-1.5 transition-[opacity,translate] duration-300 ease-(--ease-out-panel) ${pinned ? 'opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'}`}
+        >
+          {art ?? <Artwork url={thumbnail} size={36} radius="sm" className="size-9 flex-none" />}
+          <span className="min-w-0 flex-1 truncate type-title-3-emphasized">{title}</span>
+          {children}
+          {onPlay && (
+            <button className="grid size-9 flex-none place-items-center rounded-full bg-key text-(--onKeyColor) transition-[scale] hover:scale-105 active:scale-95" aria-label={`Play ${title}`} onClick={onPlay}>
+              <PlayGlyph size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
 }

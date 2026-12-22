@@ -72,7 +72,7 @@ function DbSlider({ value, onChange, vertical = false, label, className = '', mi
       />
       {/* Knob: a small capsule that grows under the pointer */}
       <div
-        className={`absolute rounded-pill bg-white shadow-[0_1px_4px_rgb(0_0_0/0.45)] transition-[scale] duration-200 ease-(--ease-spring) group-hover/db:scale-110 group-active/db:scale-125 ${vertical ? 'left-1/2 h-3.5 w-6 -translate-x-1/2 translate-y-1/2' : 'top-1/2 h-6 w-3.5 -translate-x-1/2 -translate-y-1/2'}`}
+        className={`absolute rounded-pill bg-[#fff] shadow-[0_1px_4px_rgb(0_0_0/0.45)] transition-[scale] duration-200 ease-(--ease-spring) group-hover/db:scale-110 group-active/db:scale-125 ${vertical ? 'left-1/2 h-3.5 w-6 -translate-x-1/2 translate-y-1/2' : 'top-1/2 h-6 w-3.5 -translate-x-1/2 -translate-y-1/2'}`}
         style={vertical ? { bottom: `${pos * 100}%` } : { left: `${pos * 100}%` }}
       />
     </div>

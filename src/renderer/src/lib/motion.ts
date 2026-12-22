@@ -97,3 +97,48 @@ export function installElasticGlass() {
   document.addEventListener('pointerleave', () => ((pointer = null), release()));
   window.addEventListener('blur', () => ((pointer = null), release()));
 }
+
+/* ---- 3D tilt ------------------------------------------------------------------------- */
+
+/*
+ * Artwork marked .tilt leans toward the pointer in 3D (up to ~7°, scaled by data-tilt) and its
+ * .shine highlight moves with it. Only the element under the pointer is touched.
+ */
+let tilted: HTMLElement | null = null;
+
+function untilt(el: HTMLElement) {
+  el.style.removeProperty('--tilt-x');
+  el.style.removeProperty('--tilt-y');
+  el.style.removeProperty('--shine-x');
+  el.style.removeProperty('--shine-y');
+  el.style.removeProperty('--shine-on');
+  delete el.dataset.tilting;
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>('.tilt') ?? null;
+      if (tilted && tilted !== el) untilt(tilted);
+      tilted = el;
+      if (!el || prefersReducedMotion()) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      const k = Number(el.dataset.tilt || 1);
+      el.dataset.tilting = '';
+      el.style.setProperty('--tilt-x', `${((0.5 - y) * 12 * k).toFixed(2)}deg`);
+      el.style.setProperty('--tilt-y', `${((x - 0.5) * 14 * k).toFixed(2)}deg`);
+      el.style.setProperty('--shine-x', `${(x * 100).toFixed(1)}%`);
+      el.style.setProperty('--shine-y', `${(y * 100).toFixed(1)}%`);
+      el.style.setProperty('--shine-on', '1');
+    },
+    { passive: true },
+  );
+  document.documentElement.addEventListener('pointerleave', () => {
+    if (tilted) untilt(tilted);
+    tilted = null;
+  });
+}

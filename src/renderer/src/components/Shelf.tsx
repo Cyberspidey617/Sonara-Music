@@ -78,7 +78,11 @@ export function SongGrid({ tracks, title }: { tracks: Track[]; title: string }) 
   return (
     <ShelfRow title={title}>
       {columns.map((column, c) => (
-        <div key={c} className="flex w-[min(380px,32vw)] flex-none snap-start flex-col gap-0.5">
+        <div
+          key={c}
+          // As many whole columns as fit (1–4), and a sliver of the next under the edge's fade.
+          className="flex w-[calc((100cqw-var(--body-gutter)-64px-var(--song-cols)*20px)/var(--song-cols))] flex-none snap-start flex-col gap-0.5 [--song-cols:1] @min-[620px]/page:[--song-cols:2] @min-[980px]/page:[--song-cols:3] @min-[1400px]/page:[--song-cols:4]"
+        >
           {column.map((track) => {
             const current = track.videoId === currentId;
             return (

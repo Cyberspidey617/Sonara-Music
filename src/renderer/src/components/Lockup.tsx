@@ -68,8 +68,19 @@ export function Lockup({ lockup, size: baseSize = 180, fromHistory = false }: { 
   const video = lockup.kind === 'video';
   return (
     <div className={`group flex min-w-0 flex-col ${size ? '' : 'w-full'}`} style={size ? { width: size } : undefined} onContextMenu={(e) => openContextMenu(e, lockupMenu(lockup, fromHistory))}>
-      <div className="relative cursor-pointer transition-[translate,scale] duration-500 ease-(--ease-spring) group-hover:-translate-y-1 group-hover:scale-[1.02] active:scale-[0.98]" onClick={() => openLockup(lockup)}>
+      <div className={`tilt cursor-pointer group-hover:-translate-y-1 group-hover:scale-[1.02] active:scale-[0.98] ${artist ? 'rounded-full' : 'rounded-artwork-md'}`}
+        onClick={(e) => {
+          // An album or playlist's artwork travels from this card into its page's header.
+          if (!lockup.track && lockup.kind !== 'artist') {
+            const el = e.currentTarget;
+            el.style.viewTransitionName = 'detail-art';
+            setTimeout(() => (el.style.viewTransitionName = ''), 1200);
+          }
+          openLockup(lockup);
+        }}
+      >
         <Artwork url={lockup.thumbnail} size={size || 226} round={artist} kind={artist ? 'artist' : 'music'} className={video ? 'aspect-video w-full' : 'aspect-square w-full'} />
+        <span className="shine" aria-hidden="true" />
         {!artist && (
           <div className="absolute inset-0 rounded-artwork-md bg-[linear-gradient(to_top,rgb(0_0_0/0.42),transparent_50%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100">
             {/* Glass controls over the artwork: they rise into place on hover. */}

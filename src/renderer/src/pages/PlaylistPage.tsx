@@ -14,7 +14,7 @@ import { PlayGlyph } from '@/components/icons';
 import { Page } from '@/components/Page';
 import { ErrorState, HeaderSkeleton, TrackListSkeleton } from '@/components/States';
 import { TrackList } from '@/components/TrackList';
-import { useListTools } from '@/components/ListTools';
+import { PinnedBar, useListTools } from '@/components/ListTools';
 
 /** A YouTube Music playlist (not one of the user's own). */
 export function PlaylistPage({ id }: { id: string }) {
@@ -86,9 +86,14 @@ export function PlaylistPage({ id }: { id: string }) {
             </IconButton>
           </>
         }
+        trailing={list.tools}
       />
+      {data.tracks.length > 0 && (
+        <PinnedBar title={data.title} thumbnail={data.thumbnail} onPlay={() => usePlayer.getState().playTracks(list.view, 0, { source })}>
+          {list.tools}
+        </PinnedBar>
+      )}
       <div className="px-(--body-gutter) pb-10">
-        {list.tools}
         {list.empty ?? <TrackList tracks={list.view} source={source} />}
       </div>
     </Page>

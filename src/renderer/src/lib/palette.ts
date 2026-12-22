@@ -125,8 +125,10 @@ export function hexToRgb(hex: string): Rgb {
 }
 
 /** Brightens a chosen accent that would be too dark to read on the dark page. */
-export function readableAccent(rgbColor: Rgb): Rgb {
+/** An accent that reads as text on the page: lifted on a dark page, deepened on a light one. */
+export function readableAccent(rgbColor: Rgb, onLight = false): Rgb {
   const [h, s, l] = toHsl(rgbColor);
+  if (onLight) return l > 0.45 ? fromHsl([h, s, 0.42]) : rgbColor;
   return l < 0.5 ? fromHsl([h, s, 0.6]) : rgbColor;
 }
 

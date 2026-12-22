@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useState, type CSSProperties, typ
 import { create } from 'zustand';
 import { DEFAULT_SETTINGS, seekLookOf, type BackupInfo, type ListeningProfile, type ProxyMode, type ScrobbleStatus, type AccountStatus, type AudioQuality, type DownloadQuality, type MiniPlayerWhen, type Settings, type SpatialAudio, type UpdateState } from '@shared/types';
 import { api, errorMessage } from '@/lib/api';
-import { ACCENTS, LYRIC_FONTS, THEMES, themeVars, useThemeColors } from '@/lib/appearance';
+import { ACCENTS, LYRIC_FONTS, THEMES, isLightTheme, themeVars, useThemeColors } from '@/lib/appearance';
 import { artworkAtPixels, largeArtwork } from '@/lib/artwork';
 import { rgb, tintFor } from '@/lib/palette';
 import { ArtworkBackdrop, MeshBackdrop, SolidBackdrop } from '@/shell/MeshBackdrop';
@@ -603,7 +603,7 @@ function AppearanceTab() {
               onClick={() => set({ pageTone: t.value })}
             >
               {/* A tiny page: the theme's colour, with a sidebar strip and the accent. */}
-              <span className="relative block h-14 overflow-hidden rounded-[calc(var(--radius-card)-6px)] border border-white/10" style={{ background: t.swatch }}>
+              <span className="relative block h-14 overflow-hidden rounded-[calc(var(--radius-card)-6px)] border border-white/10" style={{ background: t.swatch }} data-theme={t.value === 'light' ? 'light' : 'dark'}>
                 <span className="absolute inset-y-1.5 left-1.5 w-3 rounded-[4px] bg-white/10" />
                 <span className="absolute top-2.5 left-6 h-1.5 w-10 rounded-full bg-white/40" />
                 <span className="absolute top-6 left-6 size-4 rounded-[4px] bg-key/80" />
@@ -1477,7 +1477,7 @@ function SettingsPreview() {
   );
   return (
     <div className="sticky top-[calc(var(--titlebar-height)+6px)] z-10 mb-6" aria-label="Preview" role="img">
-      <div className="theme-scope relative h-[196px] overflow-hidden rounded-panel border border-white/10 bg-page text-primary shadow-[0_14px_40px_rgb(0_0_0/0.5)]" style={vars as CSSProperties} data-glass={s.glassStyle}>
+      <div className="theme-scope relative h-[196px] overflow-hidden rounded-panel border border-white/10 bg-page text-primary shadow-[0_14px_40px_rgb(0_0_0/0.5)]" style={vars as CSSProperties} data-glass={s.glassStyle} data-theme={isLightTheme(s) ? 'light' : 'dark'}>
         {s.pageBackground === 'gradient' && (
           <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse 85% 60% at 90% -10%, ${rgb(accent, 0.32)}, transparent 70%), radial-gradient(ellipse 70% 55% at -5% 105%, ${rgb(accent, 0.16)}, transparent 70%)` }} />
         )}

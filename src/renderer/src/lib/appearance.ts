@@ -26,7 +26,11 @@ const TONES: Record<PageTone, { page: Rgb; glass: string; header: string; menu: 
   forest: { page: [10, 19, 15], glass: '#15241db8', header: '#0a130fcc', menu: '#203229f2', joe: '#1e2d25' },
   wine: { page: [23, 10, 15], glass: '#28131bb8', header: '#170a0fcc', menu: '#381c27f2', joe: '#321f28' },
   mocha: { page: [23, 17, 13], glass: '#28201ab8', header: '#17110dcc', menu: '#382c24f2', joe: '#32281f' },
+  light: { page: [242, 242, 246], glass: '#ffffff8c', header: '#f2f2f6cc', menu: '#fbfbfdf2', joe: '#e2e2e7' },
 };
+
+/** The light theme: dark text on a light page (every other theme is dark). */
+export const isLightTheme = (s: Pick<Settings, 'pageTone'>) => s.pageTone === 'light';
 
 /** The page themes, in the order Settings shows them. Obsidian is the default. */
 export const THEMES: { value: PageTone; label: string; swatch: string }[] = (
@@ -38,6 +42,7 @@ export const THEMES: { value: PageTone; label: string; swatch: string }[] = (
     ['forest', 'Forest'],
     ['wine', 'Wine'],
     ['mocha', 'Mocha'],
+    ['light', 'Light'],
   ] as const
 ).map(([value, label]) => ({ value, label, swatch: rgb(TONES[value].page) }));
 
@@ -108,7 +113,9 @@ function onAccent([r, g, b]: Rgb): string {
 /** The accent and glow for a set of settings, taking them from the playing artwork when asked to. */
 export function useThemeColors(s: Settings) {
   const art = useArtworkColors(s.dynamicAccent || s.ambientGlow);
-  const accent = s.dynamicAccent && art.accent ? art.accent : readableAccent(hexToRgb(s.accent));
+  const light = isLightTheme(s);
+  // The artwork's colour is already picked to read on a dark page; on the light one it's deepened.
+  const accent = s.dynamicAccent && art.accent ? (light ? readableAccent(art.accent, true) : art.accent) : readableAccent(hexToRgb(s.accent), light);
   return { accent, glow: s.ambientGlow ? art.tint : null };
 }
 
@@ -130,7 +137,8 @@ export function useAppearance() {
     const data = document.documentElement.dataset;
     data.glass = s.glassStyle ?? 'clear';
     data.sidebar = s.sidebarMode ?? 'compact';
-  }, [s.glassStyle, s.sidebarMode]);
+    data.theme = isLightTheme(s) ? 'light' : 'dark';
+  }, [s.glassStyle, s.sidebarMode, s.pageTone]);
 
   useEffect(() => {
     api.setZoom(s.zoom || 1);

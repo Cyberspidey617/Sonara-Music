@@ -46,11 +46,6 @@
   /* Colour: the dark appearance. */
   --pageBG: #0e0e10;
   --pageBG-rgb: 14 14 16;
-  --systemPrimary: #ffffffeb;
-  --systemSecondary: #ffffffa3;
-  --systemTertiary: #ffffff66;
-  --systemQuaternary: #ffffff1a;
-  --systemQuinary: #ffffff0d;
 
   --keyColor: #fa586a;
   --keyColor-rgb: 250 88 106;
@@ -58,27 +53,49 @@
   /* Text and glyphs on an accent fill: white, or near-black when the accent is light (Mono, Lime…). */
   --onKeyColor: #ffffff;
 
-  --labelDivider: #ffffff17;
-  --navSidebarSelectedState: #ffffff1a;
-  --tracklistHoverColor: #ffffff0f;
   --genericJoeColor: #2a2a2d;
-  --modalScrimColor: #00000080;
-  --searchBarBorderColor: #ffffff1f;
-  --button-pill-color: #000000;
-  --button-pill-background-color: #ffffffeb;
-  --dialogShadowColor: #0000008c;
   --headerMaterial: #0e0e10cc;
-
-  --containerInnerStroke: #ffffff;
-  --containerInnerStrokeAlpha: 0.1;
-  --skeleton-fill: #ffffff12;
-  --skeleton-shimmer: #ffffff14;
 
   /*
    * Liquid Glass, regular variant (dark). "Clear" is thinner, for controls
    * over bright media; menus and sidebars are "thicker" (larger elements
    * scatter more light and cast deeper shadows).
    */
+  --glassMaterialBackground: var(--glass-fill);
+  --menuBG: var(--glass-fill-thick);
+}
+
+/*
+ * The neutral colours (text, dividers, glass, overlays) for a dark page. Also re-applied on
+ * [data-immersive] (the full-screen player, cards over artwork), which stay light-on-dark in
+ * either theme, and on a Settings preview of a dark theme inside the light one.
+ */
+:root,
+[data-theme='dark'],
+[data-immersive] {
+  color-scheme: dark;
+  /* What Tailwind's white and black mean: swapped by the light theme, so overlays follow it. */
+  --white-rgb: 255 255 255;
+  --black-rgb: 0 0 0;
+  /* How strongly the playing song's colour washes the page (the light theme keeps it softer). */
+  --glow-strength: 1;
+  --systemPrimary: #ffffffeb;
+  --systemSecondary: #ffffffa3;
+  --systemTertiary: #ffffff66;
+  --systemQuaternary: #ffffff1a;
+  --systemQuinary: #ffffff0d;
+  --labelDivider: #ffffff17;
+  --navSidebarSelectedState: #ffffff1a;
+  --tracklistHoverColor: #ffffff0f;
+  --modalScrimColor: #00000080;
+  --searchBarBorderColor: #ffffff1f;
+  --button-pill-color: #000000;
+  --button-pill-background-color: #ffffffeb;
+  --dialogShadowColor: #0000008c;
+  --containerInnerStroke: #ffffff;
+  --containerInnerStrokeAlpha: 0.1;
+  --skeleton-fill: #ffffff12;
+  --skeleton-shimmer: #ffffff14;
   --glass-fill: rgb(38 38 42 / 0.4);
   --glass-fill-thick: rgb(40 40 44 / 0.6);
   --glass-fill-clear: rgb(255 255 255 / 0.1);
@@ -87,10 +104,55 @@
   --glass-rim-soft: rgb(255 255 255 / 0.07);
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.32), 0 1px 3px rgb(0 0 0 / 0.22);
   --glass-shadow-thick: 0 18px 48px rgb(0 0 0 / 0.42), 0 2px 6px rgb(0 0 0 / 0.25);
-  --glassMaterialBackground: var(--glass-fill);
-  --menuBG: var(--glass-fill-thick);
   /* Dialogs hold controls and text to read, so they're nearly solid: the theme's page colour, slightly lifted. */
   --dialog-fill: color-mix(in srgb, rgb(var(--pageBG-rgb) / 0.94) 91%, rgb(255 255 255 / 0.94));
+}
+
+/* The light theme: dark text on a light page, frosted white glass. */
+[data-theme='light'] {
+  color-scheme: light;
+  --white-rgb: 0 0 0;
+  --black-rgb: 255 255 255;
+  --glow-strength: 0.4;
+  --systemPrimary: #000000e0;
+  --systemSecondary: #0000008f;
+  --systemTertiary: #0000005c;
+  --systemQuaternary: #0000001a;
+  --systemQuinary: #0000000d;
+  --labelDivider: #0000001a;
+  --navSidebarSelectedState: #0000000f;
+  --tracklistHoverColor: #0000000a;
+  --modalScrimColor: #00000040;
+  --searchBarBorderColor: #0000001f;
+  --button-pill-color: #ffffff;
+  --button-pill-background-color: #000000e0;
+  --dialogShadowColor: #00000038;
+  --containerInnerStroke: #000000;
+  --containerInnerStrokeAlpha: 0.08;
+  --skeleton-fill: #0000000f;
+  --skeleton-shimmer: #00000012;
+  --glass-fill: rgb(255 255 255 / 0.55);
+  --glass-fill-thick: rgb(255 255 255 / 0.74);
+  --glass-fill-clear: rgb(255 255 255 / 0.42);
+  --glass-saturate: 1.6;
+  --glass-rim: rgb(255 255 255 / 0.85);
+  --glass-rim-soft: rgb(0 0 0 / 0.06);
+  --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.08);
+  --glass-shadow-thick: 0 18px 48px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.08);
+  --dialog-fill: rgb(250 250 252 / 0.97);
+}
+/* Inside the light theme, the dark parts take dark materials too (not the light tone's). */
+[data-theme='light'] [data-immersive] {
+  --glassMaterialBackground: rgb(30 30 33 / 0.55);
+  --menuBG: rgb(40 40 44 / 0.94);
+  --headerMaterial: #0e0e10cc;
+  --genericJoeColor: #2a2a2d;
+  --dialog-fill: rgb(28 28 31 / 0.97);
+}
+[data-theme='light'][data-glass='tinted'] {
+  --glass-fill: rgb(255 255 255 / 0.82);
+  --glass-fill-thick: rgb(255 255 255 / 0.9);
+  --glass-fill-clear: rgb(255 255 255 / 0.66);
 }
 
 /*
@@ -154,6 +216,11 @@
     --glass-blur: 0px;
     --glass-blur-thick: 0px;
   }
+  [data-theme='light'] {
+    --glass-fill: rgb(250 250 252 / 0.97);
+    --glass-fill-thick: rgb(252 252 254 / 0.99);
+    --glass-fill-clear: rgb(248 248 250 / 0.94);
+  }
 }
 
 /* Increased contrast: predominantly black, with a contrasting border. */
@@ -167,6 +234,16 @@
     --systemSecondary: #ffffffcc;
     --systemTertiary: #ffffff99;
     --labelDivider: #ffffff55;
+  }
+  [data-theme='light'] {
+    --glass-fill: #fffffff2;
+    --glass-fill-thick: #ffffff;
+    --glass-fill-clear: #ffffffe6;
+    --glass-rim: #000000b3;
+    --glass-rim-soft: #00000080;
+    --systemSecondary: #000000cc;
+    --systemTertiary: #00000099;
+    --labelDivider: #00000055;
   }
 }
 
@@ -324,8 +401,8 @@
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-white: #fff;
-  --color-black: #000;
+  --color-white: rgb(var(--white-rgb));
+  --color-black: rgb(var(--black-rgb));
   --color-page: var(--pageBG);
   --color-primary: var(--systemPrimary);
   --color-secondary: var(--systemSecondary);
@@ -403,13 +480,17 @@
 @utility glass {
   isolation: isolate;
   background-color: var(--glass-fill);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.06);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.06);
+  /* Gloss: a soft sheen over the upper half, like light on a curved, wet surface. */
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.035) 46%, transparent 70%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.08);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.08);
   /* Depth like a drop of liquid: light pooling under the top edge, a soft caustic
-     glow in the lower body (never a hard line), and the shadow beneath. */
+     glow in the lower body (never a hard line), a shaded underside, and the shadow beneath. */
   box-shadow:
-    inset 0 10px 18px -14px rgb(255 255 255 / 0.22),
-    inset 0 -12px 20px -16px rgb(255 255 255 / 0.14),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 10px 18px -12px rgb(255 255 255 / 0.3),
+    inset 0 -12px 20px -16px rgb(255 255 255 / 0.18),
+    inset 0 -2px 6px -2px rgb(0 0 0 / 0.22),
     var(--glass-shadow);
   &::after {
     content: '';
@@ -428,9 +509,14 @@
 @utility glass-thick {
   isolation: isolate;
   background-color: var(--glass-fill-thick);
-  -webkit-backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate)) brightness(1.04);
-  backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate)) brightness(1.04);
-  box-shadow: inset 0 12px 22px -16px rgb(255 255 255 / 0.16), inset 0 -14px 24px -18px rgb(255 255 255 / 0.1), var(--glass-shadow-thick);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02) 40%, transparent 65%);
+  -webkit-backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate)) brightness(1.05);
+  backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate)) brightness(1.05);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 12px 22px -14px rgb(255 255 255 / 0.22),
+    inset 0 -14px 24px -18px rgb(255 255 255 / 0.12),
+    var(--glass-shadow-thick);
   &::after {
     content: '';
     position: absolute;
@@ -471,10 +557,18 @@
 @utility glass-prominent {
   isolation: isolate;
   color: #fff;
-  background-color: rgb(var(--keyColor-rgb) / 0.82);
+  background-color: rgb(var(--keyColor-rgb) / 0.86);
+  /* A raised bead of coloured liquid: lit and glossy on top, deeper underneath. */
+  background-image:
+    linear-gradient(180deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.08) 48%, transparent 52%),
+    linear-gradient(180deg, transparent 40%, rgb(0 0 0 / 0.16));
   -webkit-backdrop-filter: blur(calc(16px * var(--glass-blur-scale, 1))) saturate(1.6);
   backdrop-filter: blur(calc(16px * var(--glass-blur-scale, 1))) saturate(1.6);
-  box-shadow: 0 6px 22px rgb(var(--keyColor-rgb) / 0.32), 0 1px 3px rgb(0 0 0 / 0.25);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.55),
+    inset 0 -3px 8px rgb(0 0 0 / 0.2),
+    0 8px 24px rgb(var(--keyColor-rgb) / 0.4),
+    0 2px 4px rgb(0 0 0 / 0.3);
   &::after {
     content: '';
     position: absolute;
@@ -499,6 +593,41 @@
   transition-property: transform, translate, scale, background-color, color, opacity, box-shadow !important;
   transition-duration: 0.5s, 0.3s, 0.25s, 0.2s, 0.2s, 0.3s, 0.2s !important;
   transition-timing-function: cubic-bezier(0.175, 0.885, 0.32, 1.45), var(--ease-spring), var(--ease-spring), ease, ease, ease, ease !important;
+}
+
+/*
+ * 3D: artwork tilts toward the pointer (lib/motion.ts sets --tilt-x/--tilt-y on .tilt) and a
+ * highlight follows it across the surface (.shine, inside), like light on a glossy print.
+ */
+@utility tilt {
+  position: relative;
+  transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  /* translate and scale too, so hover lifts (separate properties) still spring. */
+  transition:
+    transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15),
+    translate 0.5s var(--ease-spring),
+    scale 0.5s var(--ease-spring);
+  &[data-tilting] {
+    transition-duration: 0.12s, 0.5s, 0.5s;
+  }
+}
+@utility shine {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at var(--shine-x, 30%) var(--shine-y, 0%), rgb(255 255 255 / 0.38), transparent 52%),
+    linear-gradient(140deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.03) 38%, transparent 55%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  opacity: var(--shine-on, 0.45);
+  transition: opacity 0.4s ease;
+}
+
+/* Once the cover has loaded, its placeholder glyph goes (3D-transformed covers could show it through). */
+.artwork-stroke:has(> img[data-loaded]) > span {
+  visibility: hidden;
 }
 
 /* Rows and tiles rise in one after another when a page opens (index in --i). */
@@ -778,6 +907,17 @@
   height: 100%;
   object-fit: cover;
   animation-duration: 0.3s;
+}
+/* A card's artwork growing into its album or playlist header. */
+::view-transition-group(detail-art) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.32, 0.86, 0.12, 1.02);
+}
+::view-transition-old(detail-art),
+::view-transition-new(detail-art) {
+  height: 100%;
+  object-fit: cover;
+  animation-duration: 0.28s;
 }
 /*
  * Full screen, while lyrics or Up Next open or close (only then are these parts named, so closing the

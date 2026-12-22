@@ -74,7 +74,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
       onClick={() => onChange(!on)}
     >
       <span
-        className={`absolute top-[2px] h-6 w-[30px] rounded-pill bg-white shadow-[0_2px_6px_rgb(0_0_0/0.3)] transition-[left,width,background-color] duration-[380ms] ease-(--ease-spring) group-active:w-[38px] group-active:bg-white/75 group-active:backdrop-blur-sm ${
+        className={`absolute top-[2px] h-6 w-[30px] rounded-pill bg-[#fff] shadow-[0_2px_6px_rgb(0_0_0/0.3)] transition-[left,width,background-color] duration-[380ms] ease-(--ease-spring) group-active:w-[38px] group-active:bg-[#fff]/75 group-active:backdrop-blur-sm ${
           on ? 'left-[20px] group-active:left-[12px]' : 'left-[2px]'
         }`}
       />
@@ -193,7 +193,7 @@ export function Slider({ value, min, max, step, onChange, label, format, default
         )}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_2px_6px_rgb(0_0_0/0.35)] transition-[scale] duration-200 ease-(--ease-spring) group-active/slider:scale-125 group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-key"
+          className="pointer-events-none absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#fff] shadow-[0_2px_6px_rgb(0_0_0/0.35)] transition-[scale] duration-200 ease-(--ease-spring) group-active/slider:scale-125 group-focus-visible/slider:ring-2 group-focus-visible/slider:ring-key"
           style={{ left: at(value) }}
         />
       </div>

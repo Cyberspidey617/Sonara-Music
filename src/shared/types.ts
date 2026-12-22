@@ -185,7 +185,7 @@ export interface LocalPlaylist {
 /** "lossless" plays a matching lossless copy from your folders or server, else YouTube's best. */
 export type AudioQuality = 'lossless' | 'high' | 'normal' | 'low';
 
-export type PageTone = 'obsidian' | 'graphite' | 'black' | 'midnight' | 'forest' | 'wine' | 'mocha';
+export type PageTone = 'obsidian' | 'graphite' | 'black' | 'midnight' | 'forest' | 'wine' | 'mocha' | 'light';
 /** A song's lyric timing as you adjusted it, in ms (+ is later): the whole song, then single lines on top. */
 export interface LyricsTiming {
   offset?: number;

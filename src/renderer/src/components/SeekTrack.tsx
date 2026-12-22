@@ -185,7 +185,7 @@ export function SeekTrack({
         {/* The knob, as chosen in Settings (the capsule itself has none). */}
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute top-1/2 left-[calc(var(--progress)*100%)] h-(--k) w-(--k) -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_4px_rgb(0_0_0/0.4)] transition-[scale] duration-300 ease-(--ease-spring) ${knobShown}`}
+          className={`pointer-events-none absolute top-1/2 left-[calc(var(--progress)*100%)] h-(--k) w-(--k) -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#fff] shadow-[0_1px_4px_rgb(0_0_0/0.4)] transition-[scale] duration-300 ease-(--ease-spring) ${knobShown}`}
           style={{ '--k': `${knob + 2}px` } as CSSProperties}
         />
       </div>
@@ -217,7 +217,7 @@ export function SeekTrack({
           a capsule of clear glass that magnifies the track beneath it (iOS 26's sliders). */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute top-1/2 left-[calc(var(--progress)*100%)] h-(--k) w-(--k) -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_4px_rgb(0_0_0/0.4)] transition-[scale,width,height,background-color,box-shadow] duration-300 ease-(--ease-spring) ${knobShown} ${
+        className={`pointer-events-none absolute top-1/2 left-[calc(var(--progress)*100%)] h-(--k) w-(--k) -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#fff] shadow-[0_1px_4px_rgb(0_0_0/0.4)] transition-[scale,width,height,background-color,box-shadow] duration-300 ease-(--ease-spring) ${knobShown} ${
           size === 'large'
             ? 'group-data-dragging/scrub:h-[26px] group-data-dragging/scrub:w-[42px] group-data-dragging/scrub:bg-white/15 group-data-dragging/scrub:shadow-[inset_0_1px_0_rgb(255_255_255/0.6),inset_0_-1px_1px_rgb(255_255_255/0.2),0_6px_18px_rgb(0_0_0/0.3)] group-data-dragging/scrub:backdrop-blur-[1px] group-data-dragging/scrub:backdrop-brightness-125 group-data-dragging/scrub:backdrop-saturate-150'
             : ''

@@ -15,7 +15,7 @@ import { Mosaic } from '@/components/Mosaic';
 import { Page } from '@/components/Page';
 import { EmptyState } from '@/components/States';
 import { TrackList } from '@/components/TrackList';
-import { useListTools } from '@/components/ListTools';
+import { PinnedBar, useListTools } from '@/components/ListTools';
 
 function PlayActions({ tracks, label }: { tracks: Track[]; label: string }) {
   return (
@@ -38,7 +38,7 @@ export function LikedPage() {
     <Page>
       <DetailHeader
         artwork={
-          <div className="grid size-[clamp(150px,25cqw,232px)] flex-none place-items-center rounded-artwork-lg bg-[linear-gradient(135deg,#5b2a86,#fa586a_60%,#f4a261)] text-white shadow-art">
+          <div className="grid size-[clamp(150px,25cqw,232px)] flex-none place-items-center rounded-artwork-lg bg-[linear-gradient(135deg,#5b2a86,#fa586a_60%,#f4a261)] text-[#fff] shadow-art">
             <Heart size={84} fill="currentColor" strokeWidth={1.2} />
           </div>
         }
@@ -47,11 +47,24 @@ export function LikedPage() {
         byline="You"
         meta={liked.length ? `${plural(liked.length, 'song')} · ${formatTotal(liked)}` : undefined}
         actions={<PlayActions tracks={liked} label="Liked Songs" />}
+        trailing={list.tools}
       />
+      {liked.length > 0 && (
+        <PinnedBar
+          title="Liked Songs"
+          art={
+            <div className="grid size-9 flex-none place-items-center rounded-artwork-sm bg-[linear-gradient(135deg,#5b2a86,#fa586a_60%,#f4a261)] text-[#fff]">
+              <Heart size={16} fill="currentColor" />
+            </div>
+          }
+          onPlay={() => usePlayer.getState().playTracks(list.view, 0, { source: { label: 'Liked Songs' } })}
+        >
+          {list.tools}
+        </PinnedBar>
+      )}
       <div className="px-(--body-gutter) pb-10">
         {liked.length ? (
           <>
-            {list.tools}
             {list.empty ?? <TrackList tracks={list.view} source={{ label: 'Liked Songs' }} onRemove={(i) => useLibrary.getState().toggleLike(list.view[i]!)} />}
           </>
         ) : (
@@ -145,11 +158,20 @@ export function LocalPlaylistPage({ id }: { id: string }) {
             </IconButton>
           </>
         }
+        trailing={list.tools}
       />
+      {playlist.tracks.length > 0 && (
+        <PinnedBar
+          title={playlist.name}
+          art={<Mosaic tracks={playlist.tracks} size={36} className="size-9 flex-none rounded-artwork-sm" />}
+          onPlay={() => usePlayer.getState().playTracks(list.view, 0, { source: { label: playlist.name } })}
+        >
+          {list.tools}
+        </PinnedBar>
+      )}
       <div className="px-(--body-gutter) pb-10">
         {playlist.tracks.length ? (
           <>
-            {list.tools}
             {list.empty ?? <TrackList tracks={list.view} source={{ label: playlist.name }} onRemove={(i) => remove(list.place(i))} />}
             <PlaylistRecommendations playlistId={id} name={playlist.name} tracks={playlist.tracks} />
           </>
