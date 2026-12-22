@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { UpdateState } from '@shared/types';
 import { Modal } from '@/components/Dialogs';
@@ -17,6 +17,14 @@ export function UpdateDialog() {
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
 
+  // An update that didn't install last time: said once, when Sonara opens.
+  const [failedSeen, setFailedSeen] = useState(false);
+  useEffect(() => {
+    void api.updateState().then((s) => {
+      if (s.failed) setU((now) => now ?? s);
+    });
+  }, []);
+
   useEffect(
     () =>
       api.onUpdateState((s) => {
@@ -28,6 +36,45 @@ export function UpdateDialog() {
     [dismissed],
   );
 
+  if (u?.failed && !failedSeen && !(open && ['downloading', 'ready'].includes(u.phase))) {
+    const { version, stuckInstaller } = u.failed;
+    return (
+      <Modal title="The update didn’t install" onClose={() => setFailedSeen(true)} width={460}>
+        <div className="relative px-7 pb-6">
+          <p className="flex items-start gap-2 type-body-reduced text-secondary">
+            <AlertTriangle size={18} className="mt-px flex-none text-key" />
+            <span>
+              Sonara tried to install <b className="text-primary">{version}</b> but opened again on {u.current}.{' '}
+              {stuckInstaller ? (
+                <>
+                  An earlier installer, <b className="text-primary">{stuckInstaller}</b>, is still running and keeps the new one from working: end it in Task Manager, then try again.
+                </>
+              ) : (
+                'Windows may have asked for permission and not got it. Try again, or download it from the release page and install it yourself.'
+              )}
+            </span>
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button className={secondary} onClick={() => (window.open(u.url), setFailedSeen(true))}>
+              Open the release page
+            </button>
+            <button
+              className={primary}
+              autoFocus
+              onClick={() => {
+                setFailedSeen(true);
+                void api.checkForUpdate().then((s) => {
+                  if (s.phase === 'available' && s.canInstall) void api.downloadUpdate();
+                });
+              }}
+            >
+              <RotateCcw size={15} /> Try again
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
   if (!open || !u || !['available', 'downloading', 'ready', 'error'].includes(u.phase)) return null;
   const later = () => {
     setOpen(false);

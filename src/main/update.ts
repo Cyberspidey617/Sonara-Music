@@ -3,6 +3,7 @@
 // downloaded inside the app (checked against the release's SHA-512) and installed on restart.
 // Elsewhere (macOS, which only lets signed apps replace themselves; the portable zip; .deb) it
 // says so and links the release page, as before.
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, Notification, shell } from 'electron';
@@ -120,10 +121,54 @@ function askPermissionIfNeeded() {
   }
 }
 
+/**
+ * The update about to be installed, noted as Sonara quits: if it opens again on the older version,
+ * the install didn't work (a permission prompt declined, an installer already running), and it says so.
+ */
+const attemptFile = () => path.join(app.getPath('userData'), 'update-attempt.json');
+function noteAttempt() {
+  if (state.phase !== 'ready' || !state.latest) return;
+  try {
+    fs.writeFileSync(attemptFile(), JSON.stringify({ from: app.getVersion(), to: state.latest, at: Date.now() }));
+  } catch (error) {
+    log.warn(`updater: couldn't note the update being installed (${String(error)})`);
+  }
+}
+
+/** An installer of Sonara's still running (Windows), by its file name: it keeps the next one from working. */
+function stuckInstaller(): Promise<string | undefined> {
+  if (process.platform !== 'win32') return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 10_000 }, (error, stdout) => {
+      if (error) return resolve(undefined);
+      const names = stdout.split(/\r?\n/).map((line) => line.split('","')[0]?.replace(/^"/, '') ?? '');
+      resolve(names.find((name) => /^sonara[- ]setup.*\.exe$/i.test(name)));
+    });
+  });
+}
+
+/** On launch: whether the update tried last time installed. */
+async function checkLastAttempt() {
+  let to: string | undefined;
+  try {
+    to = (JSON.parse(fs.readFileSync(attemptFile(), 'utf8')) as { to?: string }).to;
+  } catch {
+    return; // none tried
+  }
+  fs.rmSync(attemptFile(), { force: true });
+  const want = parseVersion(to ?? '');
+  const mine = parseVersion(app.getVersion());
+  if (!want || !mine || !newer(want, mine)) return; // it installed (or something newer did)
+  const stuck = await stuckInstaller();
+  log.warn(`updater: ${to} didn't install; still ${app.getVersion()}${stuck ? ` (${stuck} is still running)` : ''}`);
+  set({ failed: { version: to!, ...(stuck && { stuckInstaller: stuck }) } });
+}
+
 /** Quits, installs the downloaded update quietly, and opens the new version. */
 export function installUpdate() {
   if (state.phase !== 'ready') return;
   askPermissionIfNeeded();
+  noteAttempt();
   autoUpdater.quitAndInstall(true, true);
 }
 
@@ -170,6 +215,9 @@ export function watchForUpdates(options: { enabled: () => boolean; tell: (s: Upd
       note.show();
     }
   };
+  // Installed as Sonara quits (Restart now notes it too).
+  app.on('before-quit', noteAttempt);
+  void checkLastAttempt();
   setTimeout(() => void look(), 6_000);
   setInterval(() => void look(), EVERY);
 }

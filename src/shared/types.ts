@@ -92,6 +92,11 @@ export interface UpdateState {
   /** The release page, for copies that can't install themselves. */
   url: string;
   error?: string;
+  /**
+   * The update this copy tried to install last time it quit, when it opened again on the older
+   * version: and the name of an earlier installer still running, which keeps the next one from working.
+   */
+  failed?: { version: string; stuckInstaller?: string };
 }
 
 /** Search-as-you-type: words to search for, then the music they most likely mean. */
