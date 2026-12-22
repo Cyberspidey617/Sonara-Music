@@ -1,6 +1,6 @@
 // Registers <am-lyrics>: Apple Music–style word-by-word lyrics (MPL-2.0).
 import '@uimaxbai/am-lyrics/am-lyrics.js';
-import { ChevronDown, Languages, Loader2, MicVocal, Speech, Timer } from 'lucide-react';
+import { ChevronDown, Languages, Loader2, MicVocal, SlidersHorizontal, Speech, Timer } from 'lucide-react';
 import { LyricsResync, retime, useLyricsTiming, type TimedLine } from './LyricsResync';
 import { SyncedByYou, SyncYourself, useUserLyrics } from './LyricsSyncYourself';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -12,7 +12,8 @@ import type { Track } from '@shared/types';
 import { LYRIC_FONTS } from '@/lib/appearance';
 import { useLyricsFallback } from '@/lib/queries';
 import { useLibrary } from '@/state/library';
-import { useKaraoke } from '@/lib/equalizer';
+import { KARAOKE_DEFAULT, KARAOKE_PRESETS, useKaraoke, type KaraokeTuning } from '@/lib/equalizer';
+import { Slider } from '@/components/Segmented';
 import { getPlayhead, usePlayer } from '@/state/player';
 
 type AmLyricsElement = HTMLElement & {
@@ -57,8 +58,9 @@ function customStyles(align: 'left' | 'center', controls: boolean): string {
   // Pronunciation and translation come from our own toolbar (better for Indian languages).
   css += '.header-controls { display: none !important; }';
   // Each syllable is painted only inside its box, and the marks Indian scripts carry above and below
-  // the line reach out of it: room for them, without moving the lines apart.
-  css += '.lyrics-syllable { padding-block: .35em; margin-block: -.35em; }';
+  // the line reach out of it: room for them, without moving the lines apart. Not the interlude's
+  // dots (drawn as syllables too), which would stretch into ovals.
+  css += '.lyrics-line:not(.lyrics-gap) .lyrics-syllable { padding-block: .35em; margin-block: -.35em; }';
   css += '.lyrics-romanization-container, .lyrics-translation-container { opacity: .78; font-weight: 600; }';
   // Machine-translated lines among a person's translation: in italics, a little fainter.
   css += '.lyrics-translation-container.by-machine { font-style: italic; opacity: .55; }';
@@ -183,12 +185,25 @@ function LyricsTools({ kind, onResync, resynced }: { kind: 'indic' | 'online' | 
   );
 }
 
-/** Karaoke: the singer turned down, and how much of them to keep while it's on. */
+/** Karaoke: the singer turned down, and how much of them (and of the music around them) to keep. */
 function KaraokeTool({ btn, state }: { btn: string; state: (active: boolean) => string }) {
   const vocals = useKaraoke((s) => s.vocals);
   const on = vocals < 1;
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
   return (
-    <>
+    <span ref={box} className="relative inline-flex items-center">
       <button
         className={`${btn} ${state(on)}`}
         aria-pressed={on}
@@ -199,19 +214,85 @@ function KaraokeTool({ btn, state }: { btn: string; state: (active: boolean) => 
         <MicVocal size={15} className="flex-none" /> <span className="@max-[520px]/lyrics:hidden">Karaoke</span>
       </button>
       {on && (
-        <input
-          type="range"
-          min={0}
-          max={90}
-          step={5}
-          value={Math.round(vocals * 100)}
-          onChange={(e) => useKaraoke.setState({ vocals: Number(e.target.value) / 100 })}
-          aria-label="Singer’s volume"
-          title={`Singer at ${Math.round(vocals * 100)}%`}
-          className="mx-1 w-20 accent-(--keyColor)"
-        />
+        <button
+          className={`${btn} px-2 ${state(open)}`}
+          aria-label="Karaoke controls"
+          aria-expanded={open}
+          title="Karaoke controls: the singer’s level, and which instruments to keep"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <SlidersHorizontal size={15} />
+        </button>
       )}
-    </>
+      {on && open && <KaraokePanel />}
+    </span>
+  );
+}
+
+const hz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 : 0)} kHz` : `${v} Hz`);
+
+function KaraokePanel() {
+  const k = useKaraoke();
+  const set = (patch: Partial<KaraokeTuning & { vocals: number }>) => useKaraoke.setState(patch);
+  const same = (t: KaraokeTuning) => t.keepLows === k.keepLows && t.keepHighs === k.keepHighs && t.instruments === k.instruments;
+  const row = (title: string, detail: string, control: React.ReactNode) => (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="type-body-emphasized text-primary">{title}</span>
+        <span className="truncate type-footnote text-tertiary">{detail}</span>
+      </div>
+      {control}
+    </div>
+  );
+  return (
+    <div
+      role="dialog"
+      aria-label="Karaoke controls"
+      className="absolute top-[calc(100%+10px)] right-0 z-50 flex w-[330px] animate-rise flex-col gap-4 rounded-[20px] bg-(--dialog-fill) p-4 shadow-[0_20px_50px_rgb(0_0_0/0.45),inset_0_1px_0_rgb(255_255_255/0.12)] ring-1 ring-white/10"
+    >
+      {row(
+        'Singer',
+        'How much of the voice to keep',
+        <Slider value={Math.round(k.vocals * 100)} min={0} max={90} step={5} defaultValue={15} label="Singer’s volume" format={(v) => `${v}%`} onChange={(v) => set({ vocals: v / 100 })} />,
+      )}
+      <div className="flex flex-col gap-1.5">
+        <span className="type-body-emphasized text-primary">Keep the music</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {KARAOKE_PRESETS.map((p) => (
+            <button
+              key={p.name}
+              title={p.detail}
+              aria-pressed={same(p.tuning)}
+              className="rounded-[12px] px-2.5 py-1.5 text-left type-callout-emphasized text-secondary ring-1 ring-white/10 transition-colors hover:bg-white/[0.06] hover:text-primary aria-pressed:bg-key aria-pressed:text-(--onKeyColor) aria-pressed:ring-transparent"
+              onClick={() => set(p.tuning)}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      {row(
+        'Bass and kick',
+        'Kept below',
+        <Slider value={k.keepLows} min={40} max={500} step={10} defaultValue={KARAOKE_DEFAULT.keepLows} label="Keep the centre below" format={hz} onChange={(v) => set({ keepLows: v })} />,
+      )}
+      {row(
+        'Cymbals and hi-hats',
+        k.keepHighs >= 20000 ? 'Not kept' : 'Kept above',
+        <Slider value={k.keepHighs} min={2000} max={20000} step={500} defaultValue={KARAOKE_DEFAULT.keepHighs} label="Keep the centre above" format={(v) => (v >= 20000 ? 'Off' : hz(v))} onChange={(v) => set({ keepHighs: v })} />,
+      )}
+      {row(
+        'Instruments',
+        'Lift what went down with the voice',
+        <Slider value={Math.round(k.instruments * 100)} min={50} max={200} step={5} defaultValue={100} label="Instruments level" format={(v) => `${v}%`} onChange={(v) => set({ instruments: v / 100 })} />,
+      )}
+      <p className="type-footnote text-tertiary">
+        Karaoke lowers what’s in the middle of the mix, where the singer usually is. If a guitar or drum went quiet too, keep more bass or cymbals, or lift the instruments.
+      </p>
+      <button className="self-start type-callout-medium text-secondary hover:text-primary" onClick={() => set(KARAOKE_DEFAULT)}>
+        Reset to Balanced
+      </button>
+    </div>
   );
 }
 

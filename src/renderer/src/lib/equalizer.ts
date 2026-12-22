@@ -100,7 +100,7 @@ type Graph = {
   bus: GainNode;
   /** After Karaoke (or straight from the decks): into the equalizer, or past it. */
   head: GainNode;
-  karaoke: Karaoke | null;
+  karaoke: KaraokeNodes | null;
   preamp: GainNode;
   filters: BiquadFilterNode[];
   /** After the equalizer (or straight from the decks): into Spatial Audio, or to the output. */
@@ -159,13 +159,25 @@ function route(to: 'direct' | 'eq') {
 
 /*
  * The singer turned down, worked out here with nothing to download: a lead vocal is mixed in the
- * centre (the same in both ears), so the centre is taken out (mid), keeping its bass (kick and bass
- * guitar sit there too), while everything panned left or right (side) stays. Instruments in the
- * centre go down with the voice, and a mono song keeps only its bass: it's a sing-along, not a studio.
+ * centre (the same in both ears), so the centre is turned down (mid) while everything panned left
+ * or right (side) stays. Only the voice's own range is taken: the centre's lows (kick, bass) and
+ * highs (cymbals, hi-hats) are kept, from crossover points you can move, and the sides can be
+ * lifted to make up for instruments that sat in the centre too. A mono song keeps only what's
+ * outside the voice's range: it's a sing-along, not a studio.
  */
-type Karaoke = { input: AudioNode; output: AudioNode; voice: GainNode; bassOnly: GainNode };
+type KaraokeNodes = {
+  input: AudioNode;
+  output: AudioNode;
+  voice: GainNode;
+  lowKeep: GainNode;
+  highKeep: GainNode;
+  side: GainNode;
+  sideInverted: GainNode;
+  low: BiquadFilterNode[];
+  high: BiquadFilterNode[];
+};
 
-function karaokeStage(ctx: AudioContext): Karaoke {
+function karaokeStage(ctx: AudioContext): KaraokeNodes {
   const split = ctx.createChannelSplitter(2);
   const gain = (value: number) => {
     const g = ctx.createGain();
@@ -179,29 +191,64 @@ function karaokeStage(ctx: AudioContext): Karaoke {
   split.connect(rMid, 1).connect(mid);
   split.connect(lSide, 0).connect(side);
   split.connect(rSide, 1).connect(side);
-  // The centre's bass, kept whatever the slider says.
-  const low1 = filter(ctx, 'lowpass', 160);
-  const low2 = filter(ctx, 'lowpass', 160);
-  const voice = gain(1); // the full centre, at the slider's level
-  const bassOnly = gain(0); // the centre's bass, making up the rest
+  // The centre's lows and highs, kept whatever the singer's level (two filters each: a steeper edge).
+  const low = [filter(ctx, 'lowpass', 160), filter(ctx, 'lowpass', 160)];
+  const high = [filter(ctx, 'highpass', 20000), filter(ctx, 'highpass', 20000)];
+  const voice = gain(1); // the full centre, at the singer's level
+  const lowKeep = gain(0); // the centre's lows, making up the rest
+  const highKeep = gain(0); // the centre's highs, making up the rest
   mid.connect(voice);
-  mid.connect(low1).connect(low2).connect(bassOnly);
+  mid.connect(low[0]!).connect(low[1]!).connect(lowKeep);
+  mid.connect(high[0]!).connect(high[1]!).connect(highKeep);
   const centre = gain(1);
   voice.connect(centre);
-  bassOnly.connect(centre);
+  lowKeep.connect(centre);
+  highKeep.connect(centre);
   const merge = ctx.createChannelMerger(2);
   const sideInverted = gain(-1);
   centre.connect(merge, 0, 0);
   centre.connect(merge, 0, 1);
   side.connect(merge, 0, 0);
   side.connect(sideInverted).connect(merge, 0, 1);
-  return { input: split, output: merge, voice, bassOnly };
+  return { input: split, output: merge, voice, lowKeep, highKeep, side, sideInverted, low, high };
 }
 
-/** How much of the singer Karaoke keeps (1: all of it, Karaoke off). Not kept across restarts. */
-export const useKaraoke = create<{ vocals: number }>(() => ({ vocals: 1 }));
+/** Karaoke's tuning: kept between restarts (the singer's level isn't: Karaoke starts off). */
+export interface KaraokeTuning {
+  /** The centre is kept below this (Hz): bass and kick drum. */
+  keepLows: number;
+  /** The centre is kept above this (Hz): cymbals and hi-hats; 20000 keeps none. */
+  keepHighs: number;
+  /** The sides' level (1 as they are): lifts instruments that went down with the singer. */
+  instruments: number;
+}
+export const KARAOKE_DEFAULT: KaraokeTuning = { keepLows: 160, keepHighs: 20000, instruments: 1 };
+export const KARAOKE_PRESETS: { name: string; detail: string; tuning: KaraokeTuning }[] = [
+  { name: 'Balanced', detail: 'Bass kept, the rest of the centre goes', tuning: KARAOKE_DEFAULT },
+  { name: 'Keep drums', detail: 'Kick, bass and cymbals stay', tuning: { keepLows: 220, keepHighs: 7000, instruments: 1.1 } },
+  { name: 'Keep music full', detail: 'Only the voice’s core range goes', tuning: { keepLows: 300, keepHighs: 4500, instruments: 1.25 } },
+  { name: 'Strongest', detail: 'As little voice as possible', tuning: { keepLows: 100, keepHighs: 20000, instruments: 1 } },
+];
+const TUNING_KEY = 'sonara.karaoke';
 
-function applyKaraoke(vocals: number) {
+function savedTuning(): KaraokeTuning {
+  try {
+    const t = JSON.parse(localStorage.getItem(TUNING_KEY) ?? 'null') as Partial<KaraokeTuning> | null;
+    const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && v >= lo && v <= hi ? v : d);
+    return {
+      keepLows: num(t?.keepLows, 40, 500, KARAOKE_DEFAULT.keepLows),
+      keepHighs: num(t?.keepHighs, 2000, 20000, KARAOKE_DEFAULT.keepHighs),
+      instruments: num(t?.instruments, 0.5, 2, KARAOKE_DEFAULT.instruments),
+    };
+  } catch {
+    return KARAOKE_DEFAULT;
+  }
+}
+
+/** How much of the singer Karaoke keeps (1: all of it, Karaoke off), and its tuning. */
+export const useKaraoke = create<{ vocals: number } & KaraokeTuning>(() => ({ vocals: 1, ...savedTuning() }));
+
+function applyKaraoke({ vocals, keepLows, keepHighs, instruments }: { vocals: number } & KaraokeTuning) {
   if (!graph && vocals >= 1) return;
   if (!graph) build();
   const g = graph!;
@@ -220,13 +267,24 @@ function applyKaraoke(vocals: number) {
       g.bus.connect(g.karaoke.input);
       g.karaoke.output.connect(g.head);
     }
+    const k = g.karaoke;
     const now = g.ctx.currentTime;
-    g.karaoke.voice.gain.setTargetAtTime(vocals, now, 0.05);
-    g.karaoke.bassOnly.gain.setTargetAtTime(1 - vocals, now, 0.05);
+    const at = (param: AudioParam, value: number) => param.setTargetAtTime(value, now, 0.05);
+    at(k.voice.gain, vocals);
+    at(k.lowKeep.gain, 1 - vocals);
+    // Highs kept only when asked (20 kHz and up: none).
+    at(k.highKeep.gain, keepHighs < 20000 ? 1 - vocals : 0);
+    for (const f of k.low) at(f.frequency, keepLows);
+    for (const f of k.high) at(f.frequency, Math.min(keepHighs, 20000));
+    at(k.side.gain, instruments);
   }
   if (elements.some((el) => !el.paused)) void g.ctx.resume();
 }
-useKaraoke.subscribe((s) => applyKaraoke(s.vocals));
+useKaraoke.subscribe((s, prev) => {
+  applyKaraoke(s);
+  if (s.keepLows !== prev.keepLows || s.keepHighs !== prev.keepHighs || s.instruments !== prev.instruments)
+    localStorage.setItem(TUNING_KEY, JSON.stringify({ keepLows: s.keepLows, keepHighs: s.keepHighs, instruments: s.instruments }));
+});
 
 // ---- Spatial Audio --------------------------------------------------------------------
 
