@@ -1,12 +1,12 @@
 import { SearchBar } from './SearchBar';
-import { hasViewTransitions } from '@/lib/motion';
+import { hasViewTransitions, prefersReducedMotion } from '@/lib/motion';
 import { useLiquidLens } from '@/lib/glass';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { MenuLayer } from '@/components/MenuLayer';
 import { DialogLayer } from '@/components/Dialogs';
 import { Toasts } from '@/components/Toasts';
-import { useNav, type Route } from '@/state/nav';
+import { useNav, type Route, pageDirection } from '@/state/nav';
 import { useUi } from '@/state/ui';
 import { HomePage } from '@/pages/HomePage';
 import { useAppearance } from '@/lib/appearance';
@@ -96,7 +96,7 @@ function RoutePage({ route }: { route: Route }) {
 }
 
 /** The strip along the top of the content: window dragging, back and forward. */
-function TopBar({ scrolled }: { scrolled: boolean }) {
+function TopBar() {
   const canBack = useNav((s) => s.index > 0);
   const canForward = useNav((s) => s.index < s.stack.length - 1);
   const { back, forward } = useNav.getState();
@@ -104,9 +104,8 @@ function TopBar({ scrolled }: { scrolled: boolean }) {
   const lens = useLiquidLens(pill, { band: 11, strength: 24, blur: 18 });
   const button = 'grid size-7 place-items-center rounded-full text-primary transition-colors hover:bg-white/10 disabled:text-tertiary disabled:hover:bg-transparent';
   return (
-    // The toolbar floats over the content; where content scrolls beneath it, the scroll edge effect blurs it away.
+    // The toolbar floats over the content; where content scrolls beneath it, it fades away.
     <div className="app-drag sticky top-0 z-20 -mb-(--titlebar-height) h-(--titlebar-height)">
-      <div className={`scroll-edge-top pointer-events-none absolute inset-x-0 top-0 h-[84px] transition-opacity duration-300 ${scrolled ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
       <div className="relative flex h-full items-center gap-3 pr-[150px] pl-[calc(var(--content-left)+14px)]">
         {/* Back and forward act on the same thing, so they share one piece of glass. */}
         <div ref={pill} style={lens} data-elastic="0.6" className="glass elastic app-no-drag relative flex h-[34px] items-center gap-0.5 rounded-pill px-[3px]">
@@ -220,6 +219,36 @@ export function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.key]);
 
+  // The new page springs in: up from below going deeper, forward from behind going back. It's held at the
+  // start until frames come steadily, so a page that takes a moment to build never begins halfway.
+  const pageEl = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const way = pageDirection();
+    const el = pageEl.current;
+    if (!way || !el || !hasViewTransitions || prefersReducedMotion()) return;
+    const from = way === 'back' ? 'scale(1.045)' : 'translateY(44px) scale(0.955)';
+    const easing = getComputedStyle(document.documentElement).getPropertyValue('--ease-glide').trim();
+    el.style.transformOrigin = `50% ${entry.scroll + window.innerHeight * 0.45}px`;
+    const entrance = el.animate([{ transform: from }, { transform: 'none' }], { duration: 820, easing, fill: 'backwards' });
+    entrance.pause();
+    // Two frames in a row on time (or a quarter second at most) means the heavy drawing is over.
+    const began = performance.now();
+    let before = began;
+    let steady = 0;
+    const settle = (now: number) => {
+      steady = now - before < 24 ? steady + 1 : 0;
+      before = now;
+      if (steady > 2 || now - began > 250) entrance.play();
+      else frame = requestAnimationFrame(settle);
+    };
+    let frame = requestAnimationFrame(settle);
+    return () => {
+      cancelAnimationFrame(frame);
+      entrance.cancel();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.key]);
+
   useEffect(() => {
     document.title = 'Sonara';
   }, []);
@@ -242,14 +271,15 @@ export function AppShell() {
         className={`absolute inset-0 overflow-x-hidden overflow-y-auto ${sidePanel ? 'mr-(--side-panel-width)' : ''}`}
         onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)}
       >
-        <TopBar scrolled={scrolled} />
-        <div key={entry.key} data-page className={`@container/page min-h-full ${hasViewTransitions ? '' : 'animate-fade'} pt-(--titlebar-height) pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+48px)] pl-(--content-left)`}>
+        <TopBar />
+        <div key={entry.key} ref={pageEl} data-page className={`@container/page min-h-full ${hasViewTransitions ? '' : 'animate-fade'} pt-(--titlebar-height) pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+48px)] pl-(--content-left)`}>
           <Suspense fallback={null}>
             <RoutePage route={entry.route} />
           </Suspense>
         </div>
       </main>
-      {/* Content scrolling beneath the floating player fades out the same way. */}
+      {/* Content scrolling beneath the toolbar and the floating player fades out, right across the scrollbar. */}
+      <div className={`scroll-edge-top pointer-events-none absolute top-0 left-0 z-10 h-[84px] transition-opacity duration-300 ${scrolled ? 'opacity-100' : 'opacity-0'} ${sidePanel ? 'right-(--side-panel-width)' : 'right-0'}`} aria-hidden="true" />
       <div className={`scroll-edge-bottom pointer-events-none absolute bottom-0 left-0 z-10 h-[72px] ${sidePanel ? 'right-(--side-panel-width)' : 'right-0'}`} aria-hidden="true" />
       <SidePanel />
       <PlayerBar />

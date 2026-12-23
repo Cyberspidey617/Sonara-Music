@@ -45,15 +45,15 @@ interface NavState {
 }
 
 let keys = 0;
-/** Which way the page change goes, for its animation (styles/global.css). */
-let settled: ReturnType<typeof setTimeout> | undefined;
-const heading = (way: 'forward' | 'back') => {
-  if (typeof document === 'undefined') return;
-  const { dataset } = document.documentElement;
-  dataset.nav = way;
-  clearTimeout(settled);
-  settled = setTimeout(() => delete dataset.nav, 1050);
+/**
+ * Which way the page change goes, for its animation (AppShell). Kept here rather than as an attribute
+ * on <html>, where setting and clearing it would restyle the whole app in the middle of the motion.
+ */
+let way: 'forward' | 'back' | null = null;
+const heading = (next: 'forward' | 'back') => {
+  way = next;
 };
+export const pageDirection = () => way;
 const same = (a: Route, b: Route) => JSON.stringify(a) === JSON.stringify(b);
 
 export const useNav = create<NavState>((set, get) => ({

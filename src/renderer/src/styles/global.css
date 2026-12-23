@@ -39,13 +39,14 @@
   --side-panel-width: 330px;
 
   /*
-   * Motion: real springs, sampled from a damped spring's curve (damping 0.58, 0.42 and 0.72), so things
+   * Motion: real springs, sampled from a damped spring's curve (damping 0.6, 0.45 and 0.74), finely enough that
+   * no frame shows a corner in the curve, so things
    * carry past their place and settle. spring: controls; bounce: presses, pops; glide: pages, panels.
    */
   --ease-out-panel: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-spring: linear(0, 0.025, 0.091, 0.186, 0.297, 0.415, 0.533, 0.646, 0.749, 0.839, 0.916, 0.978, 1.026, 1.062, 1.086, 1.1, 1.106, 1.106, 1.1, 1.091, 1.08, 1.067, 1.055, 1.042, 1.031, 1.021, 1.012, 1.005, 0.999, 0.995, 0.992, 0.99, 0.989, 0.989, 1);
-  --ease-bounce: linear(0, 0.029, 0.107, 0.22, 0.356, 0.502, 0.648, 0.786, 0.911, 1.016, 1.101, 1.164, 1.206, 1.228, 1.233, 1.225, 1.205, 1.178, 1.145, 1.111, 1.077, 1.045, 1.017, 0.993, 0.974, 0.96, 0.951, 0.946, 0.946, 0.948, 0.953, 0.96, 0.967, 0.975, 0.983, 0.991, 0.997, 1.002, 1.007, 1.01, 1.012, 1.013, 1.013, 1.012, 1);
-  --ease-glide: linear(0, 0.024, 0.086, 0.172, 0.271, 0.375, 0.478, 0.576, 0.665, 0.744, 0.813, 0.87, 0.917, 0.955, 0.983, 1.005, 1.02, 1.03, 1.036, 1.038, 1.038, 1.036, 1.034, 1.03, 1.026, 1.022, 1.018, 1.015, 1);
+  --ease-spring: linear(0, 0.0059, 0.0225, 0.0484, 0.082, 0.122, 0.1672, 0.2163, 0.2684, 0.3224, 0.3775, 0.4329, 0.4879, 0.542, 0.5946, 0.6453, 0.6938, 0.7398, 0.783, 0.8233, 0.8607, 0.895, 0.9262, 0.9544, 0.9796, 1.0019, 1.0213, 1.0382, 1.0524, 1.0643, 1.0739, 1.0815, 1.0872, 1.0912, 1.0937, 1.0947, 1.0945, 1.0933, 1.0911, 1.0882, 1.0846, 1.0805, 1.0759, 1.0711, 1.066, 1.0608, 1.0556, 1.0503, 1.0452, 1.0401, 1.0352, 1.0306, 1.0261, 1.0219, 1.018, 1.0144, 1.011, 1.008, 1.0052, 1.0027, 1.0005, 0.9986, 0.9969, 0.9955, 0.9943, 0.9933, 0.9925, 0.9919, 0.9915, 0.9912, 0.991, 0.991, 1);
+  --ease-bounce: linear(0, 0.0069, 0.0264, 0.0571, 0.0974, 0.1457, 0.2007, 0.2608, 0.3248, 0.3913, 0.4593, 0.5277, 0.5954, 0.6618, 0.7259, 0.7872, 0.8451, 0.8992, 0.9492, 0.9947, 1.0357, 1.0721, 1.1037, 1.1308, 1.1533, 1.1715, 1.1855, 1.1955, 1.202, 1.205, 1.205, 1.2022, 1.1969, 1.1896, 1.1804, 1.1697, 1.1579, 1.1451, 1.1316, 1.1178, 1.1038, 1.0898, 1.076, 1.0626, 1.0497, 1.0375, 1.026, 1.0153, 1.0055, 0.9966, 0.9887, 0.9817, 0.9757, 0.9706, 0.9665, 0.9632, 0.9607, 0.9591, 0.9581, 0.9578, 0.9581, 0.959, 0.9603, 0.962, 0.9641, 0.9664, 0.9689, 0.9716, 0.9744, 0.9773, 0.9802, 0.983, 0.9858, 0.9885, 0.9911, 0.9935, 0.9958, 0.9979, 0.9998, 1.0016, 1.0031, 1.0044, 1.0055, 1.0065, 1.0073, 1.0078, 1.0083, 1.0085, 1);
+  --ease-glide: linear(0, 0.0054, 0.0203, 0.0433, 0.073, 0.108, 0.1472, 0.1896, 0.2343, 0.2805, 0.3275, 0.3746, 0.4214, 0.4675, 0.5124, 0.5558, 0.5976, 0.6375, 0.6754, 0.7111, 0.7447, 0.776, 0.8052, 0.8321, 0.8568, 0.8795, 0.9001, 0.9187, 0.9355, 0.9505, 0.9639, 0.9757, 0.986, 0.9949, 1.0027, 1.0092, 1.0147, 1.0193, 1.023, 1.0259, 1.0281, 1.0297, 1.0308, 1.0314, 1.0315, 1.0314, 1.0309, 1.0301, 1.0292, 1.0281, 1.0268, 1.0255, 1.0241, 1.0226, 1.0212, 1.0197, 1.0182, 1.0167, 1.0153, 1.014, 1.0126, 1.0114, 1.0102, 1.0091, 1);
   --duration-panel: 0.35s;
 
   /* Colour: the dark appearance. */
@@ -54,6 +55,9 @@
 
   --keyColor: #fa586a;
   --keyColor-rgb: 250 88 106;
+  /* The light on and in the glass: the background glow's colour (lib/appearance.ts), white without one. */
+  --glass-lit: 255 255 255;
+  --glass-glow: var(--keyColor-rgb);
   --keyColorBG: #fa233b;
   /* Text and glyphs on an accent fill: white, or near-black when the accent is light (Mono, Lime…). */
   --onKeyColor: #ffffff;
@@ -109,7 +113,9 @@
   --glass-rim-soft: rgb(255 255 255 / 0.07);
   --glass-rim-far: rgb(255 255 255 / 0.2);
   --glass-light: 1.06;
-  --glass-edge: inset 0 0.5px 0 rgb(255 255 255 / 0.14);
+  --glass-volume: 0.8;
+  --glass-shade: 0.34;
+  --glass-edge: 0 0 0 0.5px rgb(0 0 0 / 0.35);
   --glass-soft: 1;
   --glass-soft-thick: 1;
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.32), 0 1px 3px rgb(0 0 0 / 0.22);
@@ -149,6 +155,8 @@
   --glass-rim-soft: rgb(0 0 0 / 0.06);
   --glass-rim-far: rgb(255 255 255 / 0.7);
   --glass-light: 1.06;
+  --glass-volume: 0.7;
+  --glass-shade: 0.04;
   --glass-edge: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
   --glass-shadow: 0 8px 28px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.08);
   --glass-shadow-thick: 0 18px 48px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.08);
@@ -225,16 +233,14 @@
     --glass-fill-clear: rgb(20 20 24 / 0.14);
     --glass-saturate: 1.8;
     --glass-light: 1;
-    --glass-rim: rgb(255 255 255 / 0.95);
-    --glass-rim-soft: rgb(255 255 255 / 0.03);
-    --glass-rim-far: rgb(255 255 255 / 0.6);
-    /* The bevel: light gathered just inside the lit corners, and a faint glow all round the thickness. */
-    --glass-edge:
-      inset 0 0 0 0.5px rgb(255 255 255 / 0.05),
-      inset 0 0 14px rgb(255 255 255 / 0.05);
-    --glass-rim-width: 1.5px;
-    --glass-glint: 1;
-    --glass-shadow: 0 12px 32px -4px rgb(0 0 0 / 0.38), 0 2px 8px rgb(0 0 0 / 0.16);
+    --glass-rim: rgb(var(--glass-lit) / 0.5);
+    --glass-rim-soft: rgb(var(--glass-lit) / 0.2);
+    --glass-rim-far: rgb(var(--glass-lit) / 0.1);
+    --glass-volume: 1;
+    --glass-shade: 0.34;
+    --glass-edge: 0 0 0 0.5px rgb(0 0 0 / 0.4);
+    /* On black a shadow can't show, so the glass also throws a little of its own colour beneath it. */
+    --glass-shadow: 0 14px 34px -8px rgb(0 0 0 / 0.5), 0 16px 44px -14px rgb(var(--glass-glow) / 0.34);
     --glass-soft: 0.4;
     --glass-soft-thick: 0.7;
     --glass-blur-min: 2px;
@@ -248,6 +254,8 @@
     --glass-rim: rgb(255 255 255 / 1);
     --glass-rim-soft: rgb(255 255 255 / 0.35);
     --glass-rim-far: rgb(255 255 255 / 0.9);
+    --glass-volume: 0.8;
+    --glass-shade: 0.04;
     --glass-edge:
       inset 2.5px 2.5px 5px -1px rgb(255 255 255 / 1), inset -1.5px -1.5px 4px -1px rgb(0 0 0 / 0.07),
       inset 0 0 0 0.5px rgb(0 0 0 / 0.04);
@@ -536,23 +544,34 @@
 @utility glass {
   isolation: isolate;
   background-color: var(--glass-fill);
-  /* A glint inside the lit corners (Clear only), turning with the light. */
-  background-image: linear-gradient(var(--light, 135deg), rgb(255 255 255 / calc(0.2 * var(--glass-glint, 0))), transparent 16%, transparent 88%, rgb(255 255 255 / calc(0.1 * var(--glass-glint, 0))));
+  /* Volume, so it reads as a solid even over plain black: light pooling on the rounded top, and light
+     that went through and gathers low in the body, both in the colour of the glow behind the app. */
+  background-image:
+    linear-gradient(180deg, transparent 40%, rgb(0 0 0 / var(--glass-shade)) 100%),
+    radial-gradient(110% 40px at var(--light-x) 0%, rgb(var(--glass-lit) / calc(0.17 * var(--glass-volume))), rgb(var(--glass-lit) / calc(0.06 * var(--glass-volume))) 50%, transparent 100%),
+    radial-gradient(70% 36px at calc(100% - var(--light-x)) 100%, rgb(var(--glass-glow) / calc(0.1 * var(--glass-volume))), transparent 100%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-light));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-light));
-  box-shadow: var(--glass-edge), var(--glass-shadow);
+  /* The rounded edge, in soft bands rather than a line: lit above, a glow below, shade between. */
+  box-shadow:
+    inset 0 10px 16px -8px rgb(var(--glass-lit) / calc(0.34 * var(--glass-volume))),
+    inset 0 -10px 18px -8px rgb(var(--glass-lit) / calc(0.07 * var(--glass-volume))),
+    inset 10px 0 20px -10px rgb(var(--glass-lit) / calc(0.1 * var(--glass-volume))),
+    inset -10px 0 20px -10px rgb(var(--glass-lit) / calc(0.05 * var(--glass-volume))),
+    var(--glass-edge),
+    var(--glass-shadow);
   &::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    padding: var(--glass-rim-width, 1px);
-    /* The specular rim: bright only where the edge faces the light (--light, turned toward the pointer
-       by lib/motion.ts) and where it leaves on the far side; over it, a thin light from above. */
+    padding: 1px;
+    --light-x: inherit;
+    /* The lit edge: brightest above where the light falls, thinning evenly down the sides. */
     background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 40%),
-      linear-gradient(var(--light, 135deg), var(--glass-rim) 0%, var(--glass-rim) 4%, var(--glass-rim-soft) 16%, transparent 50%, var(--glass-rim-soft) 86%, var(--glass-rim-far) 97%);
+      radial-gradient(90% 60px at var(--light-x) 0%, var(--glass-rim), transparent),
+      linear-gradient(180deg, var(--glass-rim-soft), transparent 60%, var(--glass-rim-far));
     -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
@@ -561,21 +580,34 @@
 @utility glass-thick {
   isolation: isolate;
   background-color: var(--glass-fill-thick);
+  /* Volume, so it reads as a solid even over plain black: light pooling on the rounded top, and light
+     that went through and gathers low in the body, both in the colour of the glow behind the app. */
+  background-image:
+    linear-gradient(180deg, transparent 40%, rgb(0 0 0 / var(--glass-shade)) 100%),
+    radial-gradient(120% 110px at var(--light-x) 0%, rgb(var(--glass-lit) / calc(0.17 * var(--glass-volume))), rgb(var(--glass-lit) / calc(0.06 * var(--glass-volume))) 50%, transparent 100%),
+    radial-gradient(80% 90px at calc(100% - var(--light-x)) 100%, rgb(var(--glass-glow) / calc(0.1 * var(--glass-volume))), transparent 100%);
   -webkit-backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate)) brightness(var(--glass-light));
   backdrop-filter: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate)) brightness(var(--glass-light));
-  box-shadow: var(--glass-edge), var(--glass-shadow-thick);
+  /* The rounded edge, in soft bands rather than a line: lit above, a glow below, shade between. */
+  box-shadow:
+    inset 0 14px 22.4px -11.2px rgb(var(--glass-lit) / calc(0.34 * var(--glass-volume))),
+    inset 0 -14px 25.2px -11.2px rgb(var(--glass-lit) / calc(0.07 * var(--glass-volume))),
+    inset 14px 0 28px -14px rgb(var(--glass-lit) / calc(0.1 * var(--glass-volume))),
+    inset -14px 0 28px -14px rgb(var(--glass-lit) / calc(0.05 * var(--glass-volume))),
+    var(--glass-edge),
+    var(--glass-shadow-thick);
   &::after {
     content: '';
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    padding: var(--glass-rim-width, 1px);
-    /* The specular rim: bright only where the edge faces the light (--light, turned toward the pointer
-       by lib/motion.ts) and where it leaves on the far side; over it, a thin light from above. */
+    padding: 1px;
+    --light-x: inherit;
+    /* The lit edge: brightest above where the light falls, thinning evenly down the sides. */
     background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 40%),
-      linear-gradient(var(--light, 135deg), var(--glass-rim) 0%, var(--glass-rim) 4%, var(--glass-rim-soft) 16%, transparent 50%, var(--glass-rim-soft) 86%, var(--glass-rim-far) 97%);
+      radial-gradient(90% 60px at var(--light-x) 0%, var(--glass-rim), transparent),
+      linear-gradient(180deg, var(--glass-rim-soft), transparent 60%, var(--glass-rim-far));
     -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
@@ -634,21 +666,23 @@
 }
 
 /*
- * Elastic glass (lib/motion.ts sets the vars): the element leans toward a nearby
+ * Elastic glass (lib/motion.ts moves it): the element leans toward a nearby
  * pointer, stretches along that direction, squishes under a press, and springs
  * back with an overshoot. Uses `transform`, so Tailwind's translate/scale
  * utilities (separate properties) still compose with it.
  */
-@property --light {
-  syntax: '<angle>';
-  inherits: true;
-  initial-value: 135deg;
+/* Where the light sits along the glass (lib/motion.ts moves it with a nearby pointer). Not inherited:
+   moving it repaints one piece of glass, never what's inside. */
+@property --light-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 30%;
 }
+/* The transform is set each frame by a spring in lib/motion.ts, so it has no transition of its own. */
 @utility elastic {
-  transform: translate(var(--ex, 0px), var(--ey, 0px)) scale(var(--esx, 1), var(--esy, 1));
-  transition-property: transform, translate, scale, background-color, color, opacity, box-shadow, --light !important;
-  transition-duration: 0.7s, 0.4s, 0.4s, 0.2s, 0.2s, 0.3s, 0.2s, 0.35s !important;
-  transition-timing-function: var(--ease-bounce), var(--ease-spring), var(--ease-spring), ease, ease, ease, ease, ease-out !important;
+  transition-property: translate, scale, background-color, color, opacity, box-shadow !important;
+  transition-duration: 0.4s, 0.4s, 0.2s, 0.2s, 0.3s, 0.2s !important;
+  transition-timing-function: var(--ease-spring), var(--ease-spring), ease, ease, ease, ease !important;
 }
 
 /*
@@ -705,7 +739,7 @@
     pointer-events: none;
     z-index: 0;
     opacity: 0;
-    background: radial-gradient(circle 70px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(255 255 255 / 0.16), transparent 70%);
+    background: radial-gradient(circle 70px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(var(--glass-lit) / 0.2), transparent 70%);
     transition: opacity 0.25s ease;
   }
   &:hover::before {
@@ -713,7 +747,7 @@
   }
   &:active::before {
     opacity: 1;
-    background: radial-gradient(circle 110px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(255 255 255 / 0.26), transparent 75%);
+    background: radial-gradient(circle 110px at var(--glow-x, 50%) var(--glow-y, 50%), rgb(var(--glass-lit) / 0.3), transparent 75%);
   }
 }
 
@@ -721,21 +755,15 @@
  * The scroll edge effect: where content scrolls beneath floating controls it
  * progressively blurs and fades, instead of meeting a hard bar.
  */
+/* Content passing the window's top and bottom fades into the page. No blur: over black, blurred covers
+   and text turned into a grey haze. */
 @utility scroll-edge-top {
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
-  background: linear-gradient(to bottom, rgb(var(--pageBG-rgb) / 0.75), rgb(var(--pageBG-rgb) / 0));
-  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
-  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  background: linear-gradient(to bottom, rgb(var(--pageBG-rgb) / 0.92) 0%, rgb(var(--pageBG-rgb) / 0.79) 30%, rgb(var(--pageBG-rgb) / 0.46) 60%, rgb(var(--pageBG-rgb) / 0.15) 84%, rgb(var(--pageBG-rgb) / 0) 100%);
 }
 
 /* Kept light: a soft fade under the player, so songs stay readable as they scroll down to it. */
 @utility scroll-edge-bottom {
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  background: linear-gradient(to top, rgb(var(--pageBG-rgb) / 0.45), rgb(var(--pageBG-rgb) / 0));
-  -webkit-mask-image: linear-gradient(to top, #000 20%, transparent);
-  mask-image: linear-gradient(to top, #000 20%, transparent);
+  background: linear-gradient(to top, rgb(var(--pageBG-rgb) / 0.8) 0%, rgb(var(--pageBG-rgb) / 0.69) 30%, rgb(var(--pageBG-rgb) / 0.4) 60%, rgb(var(--pageBG-rgb) / 0.13) 84%, rgb(var(--pageBG-rgb) / 0) 100%);
 }
 
 /* Apple's tight headline tracking (Inter runs a touch wider than SF Pro). */
@@ -953,25 +981,17 @@
   animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 /*
- * Changing page (data-nav is on <html> meanwhile, state/nav.ts): the page you leave fades off the top
- * while the new one, already live beneath with the glass over it, springs into place: up from below
- * going deeper, forward from behind going back.
+ * Changing page, or opening and closing the full-screen player: what you leave fades off the top
+ * while what's new is already live beneath, so a new page can spring into place (AppShell).
  */
-[data-nav]::view-transition-old(root) {
+::view-transition-old(root) {
   z-index: 1;
   mix-blend-mode: normal;
   animation: 0.2s ease-out both vt-out;
 }
-[data-nav]::view-transition-new(root) {
+::view-transition-new(root) {
   mix-blend-mode: normal;
   animation: none;
-}
-[data-nav] [data-page] {
-  transform-origin: 50% 45vh;
-  animation: page-in 0.85s var(--ease-spring) backwards;
-}
-[data-nav='back'] [data-page] {
-  animation-name: page-in-back;
 }
 ::view-transition-group(np-art) {
   animation-duration: 0.75s;
@@ -1062,16 +1082,6 @@
 @keyframes vt-out {
   to {
     opacity: 0;
-  }
-}
-@keyframes page-in {
-  from {
-    transform: translateY(72px) scale(0.93);
-  }
-}
-@keyframes page-in-back {
-  from {
-    transform: scale(1.07);
   }
 }
 @media (prefers-reduced-motion: reduce) {

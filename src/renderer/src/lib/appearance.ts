@@ -119,6 +119,16 @@ export function useThemeColors(s: Settings) {
   return { accent, glow: s.ambientGlow ? art.tint : null };
 }
 
+/**
+ * The background glow as light on glass, [highlight, glow]: its hue at full brightness, and for the
+ * highlight a paler version (plain white on the light theme, where a tinted one would look dirty).
+ */
+function glassLight(tint: Rgb, onLight: boolean): [string, string] {
+  const peak = Math.max(...tint, 1);
+  const toWhite = (amount: number) => tint.map((v) => Math.round((v / peak) * 255 * (1 - amount) + 255 * amount)).join(' ');
+  return [onLight ? '255 255 255' : toWhite(0.7), toWhite(0.18)];
+}
+
 /** Applies the appearance settings to the whole app: colours, density, zoom. */
 export function useAppearance() {
   const s = useLibrary((state) => state.settings);
@@ -132,6 +142,21 @@ export function useAppearance() {
     if (!vars['--font-family']) root.removeProperty('--font-family');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  // The glass is lit by the same glow that's behind the app.
+  const light = glow && glassLight(glow, isLightTheme(s));
+  const lightKey = light ? light.join('/') : '';
+  useEffect(() => {
+    const root = document.documentElement.style;
+    if (light) {
+      root.setProperty('--glass-lit', light[0]);
+      root.setProperty('--glass-glow', light[1]);
+    } else {
+      root.removeProperty('--glass-lit');
+      root.removeProperty('--glass-glow');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightKey]);
 
   useEffect(() => {
     const data = document.documentElement.dataset;

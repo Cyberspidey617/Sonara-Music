@@ -56,7 +56,7 @@ function sdf(px: number, py: number, w: number, h: number, r: number): number {
 /**
  * The displacement map: neutral grey inside, and within `band` px of the edge
  * a vector pointing back into the shape, so the rim gathers light from inside
- * like the curved edge of a lens.
+ * like the curved edge of a lens. Blue holds where light from behind gathers.
  */
 function lensMap(w: number, h: number, radius: number, band: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -82,7 +82,8 @@ function lensMap(w: number, h: number, radius: number, band: number): HTMLCanvas
       const i = (y * w + x) * 4;
       img.data[i] = 128 + nx * s * 127;
       img.data[i + 1] = 128 + ny * s * 127;
-      img.data[i + 2] = 128;
+      // How much gathered light shows here: most at the edge, none past twice the rim.
+      img.data[i + 2] = d > 0 ? 255 * Math.max(0, 1 - d / (band * 2)) ** 1.6 : 0;
       img.data[i + 3] = 255;
     }
   }
@@ -91,44 +92,34 @@ function lensMap(w: number, h: number, radius: number, band: number): HTMLCanvas
 }
 
 /**
- * A rounded rectangle's lens for any width, drawn fast: its two ends never change, and every column of
- * its straight middle is the same, so the exact map for a width is the ends with one middle column
- * stretched between them (a copy, not the per-pixel shape). A control can then grow and shrink with
- * its lens following its rim every frame. The shape is drawn once per height, each width's map once.
+ * A rounded rectangle's lens for any width, in three pieces: its two ends never change, and every column
+ * of its straight middle is the same. They're drawn once per height; as a control grows or shrinks, the
+ * filter only moves the ends and stretches the middle, with no image to make or decode on the way.
  */
-const shapes = new Map<string, { cap: number; full: HTMLCanvasElement }>();
-const maps = new Map<string, string>();
-function lensFor(w: number, h: number, radius: number, band: number): string {
-  const key = `${w}x${h}x${radius}x${band}`;
-  const hit = maps.get(key);
+interface Lens {
+  cap: number;
+  left: string;
+  middle: string;
+  right: string;
+}
+const lenses = new Map<string, Lens>();
+function lensFor(h: number, radius: number, band: number): Lens {
+  const key = `${h}x${radius}x${band}`;
+  const hit = lenses.get(key);
   if (hit) return hit;
-  const kind = `${h}x${radius}x${band}`;
-  let shape = shapes.get(kind);
-  if (!shape) {
-    const cap = Math.ceil(Math.max(radius, band)) + 1;
-    shape = { cap, full: lensMap(cap * 2 + 1, h, radius, band) };
-    if (shapes.size > 8) shapes.clear();
-    shapes.set(kind, shape);
-  }
-  const { cap, full } = shape;
-  let url: string;
-  if (w < cap * 2 + 1) {
-    url = lensMap(w, h, radius, band).toDataURL();
-  } else {
+  const cap = Math.ceil(Math.max(radius, band)) + 1;
+  const full = lensMap(cap * 2 + 1, h, radius, band);
+  const piece = (x: number, w: number) => {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
-    const g = c.getContext('2d')!;
-    g.imageSmoothingEnabled = false;
-    g.drawImage(full, 0, 0, cap, h, 0, 0, cap, h);
-    g.drawImage(full, cap, 0, 1, h, cap, 0, w - cap * 2, h);
-    g.drawImage(full, cap + 1, 0, cap, h, w - cap, 0, cap, h);
-    url = c.toDataURL();
-  }
-  // Enough for a pebble's growth to the full bar and back, several sizes over.
-  if (maps.size > 400) maps.delete(maps.keys().next().value!);
-  maps.set(key, url);
-  return url;
+    c.getContext('2d')!.drawImage(full, x, 0, w, h, 0, 0, w, h);
+    return c.toDataURL();
+  };
+  const lens = { cap, left: piece(0, cap), middle: piece(cap, 1), right: piece(cap + 1, cap) };
+  if (lenses.size > 24) lenses.clear();
+  lenses.set(key, lens);
+  return lens;
 }
 
 let lensCount = 0;
@@ -174,11 +165,25 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
     filter.setAttribute('width', '100%');
     filter.setAttribute('height', '100%');
     filter.setAttribute('color-interpolation-filters', 'sRGB');
-    const image = document.createElementNS(ns, 'feImage');
-    image.setAttribute('result', 'map');
-    image.setAttribute('preserveAspectRatio', 'none');
-    image.setAttribute('x', '0');
-    image.setAttribute('y', '0');
+    const piece = (name: string) => {
+      const image = document.createElementNS(ns, 'feImage');
+      image.setAttribute('result', name);
+      image.setAttribute('preserveAspectRatio', 'none');
+      image.setAttribute('x', '0');
+      image.setAttribute('y', '0');
+      return image;
+    };
+    // The middle runs the whole width beneath the ends, so no seam can open between them.
+    const middle = piece('middle');
+    const left = piece('left');
+    const right = piece('right');
+    const map = document.createElementNS(ns, 'feMerge');
+    map.setAttribute('result', 'map');
+    for (const name of ['middle', 'left', 'right']) {
+      const node = document.createElementNS(ns, 'feMergeNode');
+      node.setAttribute('in', name);
+      map.append(node);
+    }
     // One displacement for all colours: the rim bends light without splitting it into a prism fringe.
     const displace = document.createElementNS(ns, 'feDisplacementMap');
     displace.setAttribute('in', 'SourceGraphic');
@@ -186,24 +191,49 @@ export function useLiquidLens(ref: RefObject<HTMLElement | null>, options: { rad
     displace.setAttribute('scale', String(strength));
     displace.setAttribute('xChannelSelector', 'R');
     displace.setAttribute('yChannelSelector', 'G');
-    filter.append(image, displace);
+    displace.setAttribute('result', 'bent');
+    // Light from behind: the scene spread wide and brightened, gathered along the rim. So the glass
+    // glows in the colours it's really over, and changes as they pass beneath it.
+    const step = (name: string, attributes: Record<string, string>) => {
+      const node = document.createElementNS(ns, name);
+      for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+      return node;
+    };
+    const light = [
+      step('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: '16', result: 'spread' }),
+      step('feColorMatrix', { in: 'spread', type: 'matrix', values: '1.5 -0.1 0 0 0  -0.05 1.45 0 0 0  -0.05 -0.1 1.55 0 0  0 0 0 3 0', result: 'bright' }),
+      step('feColorMatrix', { in: 'map', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0.5 0 0', result: 'where' }),
+      step('feComposite', { in: 'bright', in2: 'where', operator: 'in', result: 'glow' }),
+      step('feBlend', { in: 'glow', in2: 'bent', mode: 'screen' }),
+    ];
+    filter.append(middle, left, right, map, displace, ...light);
     svgDefs().appendChild(filter);
     filterRef.current = filter;
 
     let drawn = '';
+    let shape = '';
     // Follows the element's size every frame it changes (growing from the pebble, say), so the lens
     // is always the exact one for that size.
     const place = () => {
       const w = Math.round(el.offsetWidth);
       const h = Math.round(el.offsetHeight);
-      if (!w || !h) return;
-      const r = Math.min(radius ?? parseFloat(getComputedStyle(el).borderTopLeftRadius) ?? h / 2, h / 2);
-      const key = `${w}x${h}x${r}`;
-      if (key === drawn) return;
-      drawn = key;
-      image.setAttribute('href', lensFor(w, h, r, band));
-      image.setAttribute('width', String(w));
-      image.setAttribute('height', String(h));
+      if (!w || !h || `${w}x${h}` === drawn) return;
+      drawn = `${w}x${h}`;
+      const r = Math.min(radius ?? (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0), w / 2, h / 2);
+      // Too narrow for two whole ends: a thinner rim that fits.
+      const lens = lensFor(h, r, Math.min(band, Math.max(1, Math.floor(w / 2) - 1)));
+      const next = `${h}x${r}x${lens.cap}`;
+      if (next !== shape) {
+        shape = next;
+        for (const [image, href] of [[middle, lens.middle], [left, lens.left], [right, lens.right]] as const) {
+          image.setAttribute('href', href);
+          image.setAttribute('height', String(h));
+        }
+        left.setAttribute('width', String(lens.cap));
+        right.setAttribute('width', String(lens.cap));
+      }
+      middle.setAttribute('width', String(w));
+      right.setAttribute('x', String(w - lens.cap));
       setReady(true);
     };
     place();

@@ -37,71 +37,116 @@ const ZONE = 90; // px around the element where it starts to react
 let pointer: { x: number; y: number } | null = null;
 let pressed: HTMLElement | null = null;
 let frame = 0;
-const REST_LIGHT = 135; // light from the top left, when no pointer is near
-const lights = new WeakMap<HTMLElement, number>();
 
-/** Turns the light on an element's rim to `deg`, the short way round from where it is. */
-function setLight(el: HTMLElement, deg: number) {
-  const from = lights.get(el) ?? REST_LIGHT;
-  const to = from + ((((deg - from) % 360) + 540) % 360) - 180;
-  if (Math.abs(to - from) < 0.5) return;
-  lights.set(el, to);
-  el.style.setProperty('--light', `${to.toFixed(1)}deg`);
+/*
+ * Each piece of glass near the pointer has its own spring, stepped in small fixed slices of real time:
+ * the same motion at 60 Hz or 240, and a new target bends the path it's on instead of restarting it.
+ */
+const STIFFNESS = 210;
+const DAMPING = 17;
+const SLICE = 1 / 240;
+const REST_LIGHT = 30; // % along the glass, when no pointer is near
+
+/** x, y (px), stretch x, stretch y, light (%). */
+type Pose = [number, number, number, number, number];
+interface Spring {
+  at: Pose;
+  speed: Pose;
+  to: Pose;
+}
+const REST: Pose = [0, 0, 1, 1, REST_LIGHT];
+const NEAR: Pose = [0.02, 0.02, 0.0003, 0.0003, 0.1]; // close enough to have settled
+const springs = new Map<HTMLElement, Spring>();
+let last = 0;
+let aim = true; // the pointer moved, or was pressed: work the targets out again
+
+/** Where an element should be for this pointer, or null out of its reach. */
+function target(el: HTMLElement): Pose | null {
+  const r = el.getBoundingClientRect();
+  if (!r.width || el.matches(':disabled')) return null;
+  const k = Number(el.dataset.elastic || 1); // per-element strength
+  const pose: Pose = [...REST];
+  let moved = false;
+  if (pointer) {
+    const dx = pointer.x - (r.left + r.width / 2);
+    const dy = pointer.y - (r.top + r.height / 2);
+    const edge = Math.hypot(Math.max(0, Math.abs(dx) - r.width / 2), Math.max(0, Math.abs(dy) - r.height / 2));
+    if (edge < ZONE) {
+      moved = true;
+      const near = 1 - edge / ZONE;
+      const fade = near * near * (3 - 2 * near); // eases in and out of reach
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = Math.abs(dx / dist);
+      const ny = Math.abs(dy / dist);
+      const stretch = Math.min(dist / 240, 1) * 0.18 * fade * k;
+      // Lean toward the pointer, and stretch along the direction it is in.
+      const size = Math.min(1, 60 / Math.max(r.width, r.height));
+      pose[0] = dx * 0.06 * fade * k * size;
+      pose[1] = dy * 0.06 * fade * k * size;
+      pose[2] = 1 + nx * stretch * 0.3 - ny * stretch * 0.15;
+      pose[3] = 1 + ny * stretch * 0.3 - nx * stretch * 0.15;
+      const along = Math.min(85, Math.max(15, ((pointer.x - r.left) / r.width) * 100));
+      pose[4] = REST_LIGHT + (along - REST_LIGHT) * fade;
+    }
+  }
+  if (pressed && (el === pressed || el.contains(pressed))) {
+    moved = true;
+    // Liquid squish: wider and shorter under the finger.
+    pose[2] *= 1 + 0.09 * k;
+    pose[3] *= 1 - 0.12 * k;
+  }
+  return moved ? pose : null;
 }
 
-function update() {
+function update(now: number) {
   frame = 0;
-  const els = document.querySelectorAll<HTMLElement>('.elastic');
-  for (const el of els) {
-    if (el.matches(':disabled')) continue;
-    const k = Number(el.dataset.elastic || 1); // per-element strength
-    const r = el.getBoundingClientRect();
-    if (!r.width) continue;
-    let tx = 0;
-    let ty = 0;
-    let sx = 1;
-    let sy = 1;
-    let light = REST_LIGHT;
-    if (pointer) {
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const dx = pointer.x - cx;
-      const dy = pointer.y - cy;
-      const ex = Math.max(0, Math.abs(dx) - r.width / 2);
-      const ey = Math.max(0, Math.abs(dy) - r.height / 2);
-      const edge = Math.hypot(ex, ey);
-      if (edge < ZONE) {
-        const fade = 1 - edge / ZONE;
-        const dist = Math.hypot(dx, dy) || 1;
-        // The light swings toward the pointer but stays by the corners: lit from straight below or above, a
-        // whole long edge would shine.
-        light = REST_LIGHT + 40 * Math.sin(Math.atan2(-dx, dy) - (REST_LIGHT * Math.PI) / 180) * fade;
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const stretch = Math.min(dist / 240, 1) * 0.18 * fade * k;
-        // Lean toward the pointer, and stretch along the direction it is in.
-        const size = Math.min(1, 60 / Math.max(r.width, r.height));
-        tx = dx * 0.06 * fade * k * size;
-        ty = dy * 0.06 * fade * k * size;
-        sx = 1 + Math.abs(nx) * stretch * 0.3 - Math.abs(ny) * stretch * 0.15;
-        sy = 1 + Math.abs(ny) * stretch * 0.3 - Math.abs(nx) * stretch * 0.15;
-      }
+  // All the measuring first, then all the writing, so the page is laid out at most once.
+  if (aim) {
+    aim = false;
+    const reach = new Map<HTMLElement, Pose>();
+    for (const el of document.querySelectorAll<HTMLElement>('.elastic')) {
+      const pose = target(el);
+      if (pose) reach.set(el, pose);
     }
-    if (pressed && (el === pressed || el.contains(pressed))) {
-      // Liquid squish: wider and shorter under the finger.
-      sx *= 1 + 0.09 * k;
-      sy *= 1 - 0.12 * k;
+    for (const [el, spring] of springs) if (!reach.has(el)) spring.to = REST;
+    for (const [el, pose] of reach) {
+      const spring = springs.get(el);
+      if (spring) spring.to = pose;
+      else springs.set(el, { at: [...REST], speed: [0, 0, 0, 0, 0], to: pose });
     }
-    setLight(el, light);
-    el.style.setProperty('--ex', `${tx.toFixed(2)}px`);
-    el.style.setProperty('--ey', `${ty.toFixed(2)}px`);
-    el.style.setProperty('--esx', sx.toFixed(4));
-    el.style.setProperty('--esy', sy.toFixed(4));
   }
+  const time = Math.min(Math.max(now - last, 0) / 1000, 0.05);
+  last = now;
+  let moving = false;
+  for (const [el, { at, speed, to }] of springs) {
+    let settled = true;
+    for (let i = 0; i < 5; i++) {
+      for (let t = time; t > 0; t -= SLICE) {
+        const dt = Math.min(t, SLICE);
+        speed[i]! += (STIFFNESS * (to[i]! - at[i]!) - DAMPING * speed[i]!) * dt;
+        at[i]! += speed[i]! * dt;
+      }
+      if (Math.abs(to[i]! - at[i]!) > NEAR[i]! || Math.abs(speed[i]!) > NEAR[i]! * 20) settled = false;
+    }
+    if (settled && (to === REST || !el.isConnected)) {
+      el.style.removeProperty('transform');
+      el.style.removeProperty('--light-x');
+      springs.delete(el);
+      continue;
+    }
+    if (settled) continue;
+    moving = true;
+    el.style.transform = `translate(${at[0].toFixed(2)}px, ${at[1].toFixed(2)}px) scale(${at[2].toFixed(4)}, ${at[3].toFixed(4)})`;
+    el.style.setProperty('--light-x', `${at[4].toFixed(1)}%`);
+  }
+  if (moving) frame = requestAnimationFrame(update);
 }
 
 const schedule = () => {
-  if (!frame) frame = requestAnimationFrame(update);
+  aim = true;
+  if (frame) return;
+  last = performance.now();
+  frame = requestAnimationFrame(update);
 };
 
 export function installElasticGlass() {
