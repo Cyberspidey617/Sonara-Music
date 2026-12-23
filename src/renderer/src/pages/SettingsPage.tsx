@@ -1419,7 +1419,7 @@ function AboutTab() {
             <span className="type-title-3-emphasized">Sonara</span>
             <span className="type-callout text-secondary">
               <button className="underline-offset-2 hover:text-primary hover:underline" title="What’s new in this version" onClick={showReleaseNotes}>
-                Version 2.3.11
+                Version 2.3.12
               </button>{' '}
               · YouTube Music, plus your own lossless files, server and lossless sources · Lyrics via am-lyrics</span>
           </div>

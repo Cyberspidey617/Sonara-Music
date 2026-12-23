@@ -10,6 +10,26 @@ type Note = { icon: LucideIcon; title: string; body: string; open?: () => void; 
 /** What each version brought, newest first. Shown once, after Sonara updates to it. */
 const NOTES: { version: string; notes: Note[] }[] = [
   {
+    version: '2.3.12',
+    notes: [
+      {
+        icon: Sparkles,
+        title: 'Glass with depth',
+        body: 'On dark pages the glass now looks solid, with a lit top, shading and soft edges instead of an outline. Its light comes from the song’s glow and the covers behind it.',
+      },
+      {
+        icon: Waves,
+        title: 'Smoother motion',
+        body: 'The player opens and closes more smoothly, and a page waits until it’s ready before it springs in. Content fades out cleanly at the top and bottom of the window.',
+      },
+      {
+        icon: Clapperboard,
+        title: 'Music video fixes',
+        body: 'The song stays silent while its video loads, and the quality button shows the resolution each video is really playing in.',
+      },
+    ],
+  },
+  {
     version: '2.3.11',
     notes: [
       {
