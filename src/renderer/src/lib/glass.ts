@@ -82,8 +82,9 @@ function lensMap(w: number, h: number, radius: number, band: number): HTMLCanvas
       const i = (y * w + x) * 4;
       img.data[i] = 128 + nx * s * 127;
       img.data[i + 1] = 128 + ny * s * 127;
-      // How much gathered light shows here: most at the edge, none past twice the rim.
-      img.data[i + 2] = d > 0 ? 255 * Math.max(0, 1 - d / (band * 2)) ** 1.6 : 0;
+      // How much gathered light shows here: most just inside the edge (never on it, which
+      // would draw an outline), none past twice the rim.
+      img.data[i + 2] = d > 0 ? 255 * Math.min(1, d / 6) * Math.max(0, 1 - d / (band * 2)) ** 1.6 : 0;
       img.data[i + 3] = 255;
     }
   }
