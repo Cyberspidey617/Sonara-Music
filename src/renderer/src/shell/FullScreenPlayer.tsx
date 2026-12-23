@@ -3,7 +3,7 @@ import { hasViewTransitions, transition } from '@/lib/motion';
 import { markStep } from '@/lib/checklist';
 import { ShuffleGlyph } from '@/components/ShuffleGlyph';
 import { ChevronDown, Clapperboard, Ellipsis, Proportions, ListMusic, Maximize, MicVocal, Minimize, Plus, Repeat, Repeat1, SlidersVertical, X } from 'lucide-react';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Artwork } from '@/components/Artwork';
 import { ExplicitBadge, NextGlyph, PauseGlyph, PlayGlyph, PreviousGlyph } from '@/components/icons';
 import { LikeButton } from '@/components/LikeButton';
@@ -13,7 +13,7 @@ import { api } from '@/lib/api';
 import { largeArtwork } from '@/lib/artwork';
 import { openMenuAt } from '@/state/menu';
 import { albumRoute, go } from '@/state/nav';
-import { usePlayer } from '@/state/player';
+import { getPlayhead, setSongSilenced, usePlayer } from '@/state/player';
 import { toast, useUi } from '@/state/ui';
 import { NowPlayingQuality } from '@/components/QualityBadge';
 import { rgb, tintFor } from '@/lib/palette';
@@ -196,20 +196,22 @@ export function FullScreenPlayer() {
   const wantedHeight = videoQuality === 'auto' ? (savingData ? 480 : 1080) : steppedDown === found?.videoId ? Math.min(videoQuality, 1080) : videoQuality;
   const videoAttached = !!attachedUrl;
   const videoUrl = attachedUrl ?? (found ? `ytstream://track/${encodeURIComponent(found.videoId)}?q=video&h=${wantedHeight}` : null);
-  // What the playing video offers, and the height on screen (known once it has loaded).
-  const [heights, setHeights] = useState<{ heights: number[]; active?: number } | null>(null);
+  // The height on screen, as the picture itself reports it, for this very video: never the last one's.
+  const [size, setSize] = useState<{ url: string; height: number } | null>(null);
+  const shownHeight = showVideo && size?.url === videoUrl ? size.height : null;
+  // What this video offers, known once it has loaded.
+  const [offers, setOffers] = useState<{ videoId: string; heights: number[] } | null>(null);
+  const heights = offers && offers.videoId === found?.videoId ? offers.heights : [];
   useEffect(() => {
-    setHeights(null);
-    if (!showVideo || !found) return;
+    if (!shownHeight || !found) return;
     let stop = false;
-    const look = () => void api.videoHeights(found.videoId).then((h) => !stop && h && setHeights(h));
-    const timers = [1500, 4000, 9000].map((ms) => window.setTimeout(look, ms));
+    void api.videoHeights(found.videoId).then((h) => !stop && h && setOffers({ videoId: found.videoId, heights: h.heights }), () => undefined);
     return () => {
       stop = true;
-      timers.forEach(clearTimeout);
     };
-  }, [showVideo, found, wantedHeight]);
+  }, [shownHeight, found]);
   const videoKey = track?.videoId;
+  const lastKey = useRef<string | undefined>(undefined);
   const online = useOnline((s) => s.online);
   const videoFit = useLibrary((s) => s.settings.videoFit) || 'fit';
   // While the video is on, the controls (and the pointer) fade away when the mouse rests.
@@ -246,20 +248,45 @@ export function FullScreenPlayer() {
     setFound(null);
     if (!videoKey) return;
     let alive = true;
+    // In video mode the song isn't heard while its video is looked for. Either way it then starts from
+    // where it was: the video from there, or the song itself, if it has none (or finding one takes long).
+    let waiting = useUi.getState().videoMode;
+    // A new song starts from 0 (the playhead may still be the last video's); otherwise, from where it is.
+    const from = lastKey.current && lastKey.current !== videoKey ? 0 : getPlayhead();
+    lastKey.current = videoKey;
+    let letGo = 0;
+    const settle = (after = 0) => {
+      if (!waiting) return;
+      waiting = false;
+      window.clearTimeout(patience);
+      const late = getPlayhead() - from;
+      if (alive && late > 0.3 && late < 8) usePlayer.getState().seek(from);
+      if (after) letGo = window.setTimeout(() => setSongSilenced('finding', false), after);
+      else setSongSilenced('finding', false);
+    };
+    const patience = window.setTimeout(() => settle(), 6000);
+    if (waiting) setSongSilenced('finding', true);
     void (async () => {
       const attached = await api.musicVideo(videoKey).catch(() => null);
       if (!alive) return;
       if (attached) {
+        settle();
         setAttachedUrl(attached);
         return;
       }
       const song = usePlayer.getState().queue[usePlayer.getState().index]?.track;
-      if (!online || !song || song.videoId !== videoKey) return;
+      if (!online || !song || song.videoId !== videoKey) return settle();
       const found = await api.onlineMusicVideo(song).catch(() => null);
-      if (alive) setFound(found);
+      if (!alive) return;
+      // A video keeps the song silent itself once it's open, so this lets go a little after.
+      settle(found ? 1000 : 0);
+      setFound(found);
     })();
     return () => {
       alive = false;
+      window.clearTimeout(patience);
+      window.clearTimeout(letGo);
+      setSongSilenced('finding', false);
     };
   }, [videoKey, online]);
   const artUrl = track ? (largeArtwork(track.thumbnail) ?? track.thumbnail) : undefined;
@@ -337,6 +364,7 @@ export function FullScreenPlayer() {
           audioUrl={!videoAttached && found ? `ytstream://track/${encodeURIComponent(found.videoId)}?q=high` : null}
           fit={videoFit}
           pictureHidden={!open}
+          onSize={(url, height) => setSize({ url, height })}
           {...(!videoAttached && found?.timeMap && { timeMap: found.timeMap })}
           onClose={() => setShowVideo(false)}
           onError={() => {
@@ -382,7 +410,7 @@ export function FullScreenPlayer() {
         {showVideo && !videoAttached && found && (
           <button
             className="relative flex h-8 animate-glyph items-center gap-1 rounded-full pr-2 pl-2.5 type-callout-emphasized text-secondary tabular-nums hover:bg-white/12 hover:text-primary"
-            aria-label={`Video quality: ${videoQuality === 'auto' ? 'Auto' : qualityName(videoQuality)}`}
+            aria-label={`Video quality: ${videoQuality === 'auto' ? 'Auto' : shownHeight ? qualityName(shownHeight) : 'loading'}`}
             title="Video quality"
             onClick={(e) => {
               const set = (videoQuality: VideoQuality) => {
@@ -390,19 +418,20 @@ export function FullScreenPlayer() {
                 useLibrary.getState().updateSettings({ videoQuality });
               };
               // Every height this video offers, largest first (or the usual ones until it has loaded).
-              const offered = heights?.heights.length ? heights.heights : [1080, 720, 480, 360];
+              // The one ticked is your choice, or what's really showing when this video doesn't come in it.
+              const offered = heights.length ? heights : [1080, 720, 480, 360];
               openMenuAt(
                 e.currentTarget,
                 [
                   { header: 'Video quality' },
-                  { label: `Auto${videoQuality === 'auto' && heights?.active ? ` (${qualityName(heights.active)})` : ' (up to Full HD)'}`, hint: videoQuality === 'auto' ? '✓' : undefined, onSelect: () => set('auto') },
-                  ...offered.map((q) => ({ label: qualityName(q), hint: q === videoQuality ? '✓' : undefined, onSelect: () => set(q) })),
+                  { label: `Auto${videoQuality === 'auto' && shownHeight ? ` (${qualityName(shownHeight)})` : ' (up to Full HD)'}`, hint: videoQuality === 'auto' ? '✓' : undefined, onSelect: () => set('auto') },
+                  ...offered.map((q) => ({ label: qualityName(q), hint: videoQuality !== 'auto' && q === (offered.includes(videoQuality) ? videoQuality : shownHeight) ? '✓' : undefined, onSelect: () => set(q) })),
                 ],
                 'below-start',
               );
             }}
           >
-            {videoQuality === 'auto' ? `Auto${heights?.active ? ` · ${heights.active}p` : ''}` : `${videoQuality}p`} <ChevronDown size={13} className="opacity-70" />
+            {videoQuality === 'auto' ? `Auto${shownHeight ? ` · ${shownHeight}p` : ''}` : shownHeight ? `${shownHeight}p` : 'Quality'} <ChevronDown size={13} className="opacity-70" />
           </button>
         )}
         {showVideo && (

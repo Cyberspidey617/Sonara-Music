@@ -35,6 +35,7 @@ export function MusicVideo({
   fit,
   timeMap,
   pictureHidden = false,
+  onSize,
   onError,
   onClose,
 }: {
@@ -48,6 +49,8 @@ export function MusicVideo({
   timeMap?: { from: number; to: number; length: number }[];
   /** The full-screen player is closed: the sound goes on, the picture rests (and catches up when it opens). */
   pictureHidden?: boolean;
+  /** The picture's real height, once it's known and whenever it changes. */
+  onSize?: (url: string, height: number) => void;
   onError?: () => void;
   onClose: () => void;
 }) {
@@ -84,15 +87,14 @@ export function MusicVideo({
       lead = Math.min(3, Math.max(0.2, (performance.now() - jumpedAt) / 1000 + 0.15));
       jumpedAt = 0;
     };
-    // The song is heard until the video's sound is playing. A video with its own sound is the song from
-    // then on (see VideoClock): when it ends, the next song plays.
-    const onPlaying = () => setSongSilenced(true);
+    // A video with its own sound is the song from here on (see VideoClock): the song isn't heard while it
+    // loads either, and when it ends, the next song plays.
+    if (a && !a.error) setSongSilenced('video', true);
     const onEnded = () => {
-      setSongSilenced(false);
+      setSongSilenced('video', false);
       videoEnded();
     };
     v.addEventListener('canplay', onCanPlay);
-    a?.addEventListener('playing', onPlaying);
     a?.addEventListener('ended', onEnded);
 
     const moveTo = (to: number) => {
@@ -189,9 +191,8 @@ export function MusicVideo({
     return () => {
       window.clearTimeout(timer);
       v.removeEventListener('canplay', onCanPlay);
-      a?.removeEventListener('playing', onPlaying);
       a?.removeEventListener('ended', onEnded);
-      setSongSilenced(false);
+      setSongSilenced('video', false);
       if (a) setVideoClock(null);
     };
   }, [url, audioUrl, active, timeMap]);
@@ -274,11 +275,18 @@ export function MusicVideo({
           const v = e.currentTarget;
           if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight);
           v.currentTime = startAt.current + 0.35;
+          if (v.videoHeight) onSize?.(url, v.videoHeight);
+        }}
+        onResize={(e) => {
+          const v = e.currentTarget;
+          if (!v.videoWidth || !v.videoHeight) return;
+          setRatio(v.videoWidth / v.videoHeight);
+          onSize?.(url, v.videoHeight);
         }}
         onError={onError}
       />
       {audioUrl && (
-        <audio ref={audio} src={audioUrl} preload="auto" onError={() => setSongSilenced(false)} />
+        <audio ref={audio} src={audioUrl} preload="auto" onError={() => setSongSilenced('video', false)} />
       )}
     </div>
   );

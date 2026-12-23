@@ -179,12 +179,16 @@ function settings() {
   return useLibrary.getState().settings;
 }
 
-/** While a music video plays its own sound, the song keeps playing, silently. */
-let silenced = false;
+/**
+ * While a music video is being found ('finding'), or loads and plays with its own sound ('video'), the song
+ * keeps playing, silently. Each says so for itself: the last video closing doesn't undo the next one's.
+ */
+const silencers = new Set<'finding' | 'video'>();
 
-export function setSongSilenced(on: boolean) {
-  if (silenced === on) return;
-  silenced = on;
+export function setSongSilenced(by: 'finding' | 'video', on: boolean) {
+  if (silencers.has(by) === on) return;
+  if (on) silencers.add(by);
+  else silencers.delete(by);
   applyVolume();
 }
 
@@ -196,7 +200,7 @@ export function listeningVolume(): number {
 
 function targetVolume(deckIndex: number): number {
   const { volume, muted } = usePlayer.getState();
-  if (muted || silenced) return 0;
+  if (muted || silencers.size) return 0;
   return Math.max(0, Math.min(1, volume * volume * (settings().normalize ? gains[deckIndex]! : 1)));
 }
 
